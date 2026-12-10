@@ -144,6 +144,10 @@ button.tbtn{background:#1d1f24;border-color:#1d1f24;color:#f5c518}
 .tl li span{font-size:20px;font-weight:600;color:var(--muted)}
 .adminpill{background:var(--green);color:#fff;font-weight:800;font-size:22px;padding:10px 22px;border-radius:999px}
 .adminpill[hidden]{display:none}
+.adminpill.fix{background:var(--gold);color:#1d1f24}
+.log{margin-top:22px;font-size:21px;color:var(--muted);line-height:1.55}
+.log b{color:var(--ink)}
+.log a{color:var(--green)}
 .dialog input[type=password]{font:16px var(--sans);padding:10px;border-radius:8px;border:1.5px solid var(--line);width:100%}
 .hash{word-break:break-all;background:#f1ece1;padding:8px;border-radius:6px;font:13px ui-monospace,monospace}
 .klbl{display:flex;justify-content:space-between;align-items:center;gap:20px}
@@ -152,13 +156,14 @@ button.tbtn{background:#1d1f24;border-color:#1d1f24;color:#f5c518}
 </head>
 <body>
 <div id="viewport"><div id="stage">
-  <div class="tframe"></div><div class="tbanner"><span id="tbText">VERSÃO PÚBLICA · SÓ TESTES · NÃO VALE</span></div>
+  <div class="tframe"></div><div class="tbanner"><span>MODO TESTE · NÃO VALE</span></div>
   <svg class="lights" viewBox="0 0 1920 120" aria-hidden="true">
     <path d="M0 10 Q480 90 960 20 T1920 10" stroke="#1f6b45" stroke-width="5" fill="none"/>
     <g id="bulbs"></g>
   </svg>
   <div class="top">
     <div class="logo"><img src="assets/grandspace.png" alt="Grand Space Alto da Lapa"></div>
+    <div id="fixPill" class="adminpill fix" hidden></div>
     <div id="adminPill" class="adminpill" hidden>● Administração conectada · sorteio oficial liberado</div>
     <div class="tag">Sorteio do salão de festas · Natal e Ano Novo</div>
   </div>
@@ -204,9 +209,10 @@ button.tbtn{background:#1d1f24;border-color:#1d1f24;color:#f5c518}
   <section class="slide" data-nome="Resultado">
     <div class="head-row">
       <div><div class="kick">Resultado final</div><h2>Reservas <em>confirmadas</em></h2></div>
-      <div style="text-align:right"><button id="btnCopy" type="button" disabled>Copiar resultado para o WhatsApp</button><div id="copyMsg" class="msg" role="status"></div></div>
+      <div style="text-align:right"><button id="btnRegistro" type="button" hidden>Copiar registro para fixar</button> <button id="btnCopy" type="button" disabled>Copiar resultado para o WhatsApp</button><div id="copyMsg" class="msg" role="status"></div></div>
     </div>
     <div class="results" id="results"></div>
+    <div class="log" id="logFix"></div>
     <p class="closing">Boas festas e um feliz Ano Novo!</p>
   </section>
 
@@ -301,6 +307,7 @@ const OFICIAL = [
 // A senha não fica no código: só a "impressão digital" dela (PBKDF2-SHA256, 600 mil rodadas).
 const SENHA_HASH = "40d4730cf7b91b4797387ebda962d640678cfa0e4b72a81ec978bfda41d02301";
 let PUBLICA = true;
+let FIXADO = null; // resultado oficial gravado em resultado.json no GitHub
 let inscricoes = new Map(), duplicadas = [], resultados = [], rodando = false, atual = 0, modoTeste = false, testes = [[], []];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -357,9 +364,10 @@ function carregar(linhas, fonte, oficial) {
     if (inscricoes.has(id)) duplicadas.push(id);
     inscricoes.set(id, { bloco, apto, hora: String(l.Hora ?? ""), datas: new Set(SORTEIOS.filter(s => String(l.Data ?? "").includes(s.chave)).map(s => s.chave)) });
   }
-  resultados = []; testes = SORTEIOS.map(() => []); modoTeste = true; atual = Math.min(atual, 2);
+  resultados = []; testes = SORTEIOS.map(() => []); modoTeste = false; atual = Math.min(atual, 2);
   $("fonte").textContent = fonte;
   $("fonte").className = oficial ? "pill" : "pill warn";
+  if (FIXADO) aplicarFixado();
   renderTudo();
 }
 const rotulo = id => { const u = inscricoes.get(id); return u ? `Bloco ${u.bloco} · Apto ${u.apto}` : id; };
@@ -390,20 +398,19 @@ function renderSorteios() {
       : `<div class="reveal" id="reveal${i}"><div class="idle">Sem inscritos</div></div>`;
     else if (emTeste && ult) reveal = `<div class="reveal tst" id="reveal${i}"><div class="unit"><small>Teste nº ${tt.length} · não vale</small>${esc(rotulo(ult.ganhador))}</div></div>`;
     else if (emTeste) reveal = `<div class="reveal tst" id="reveal${i}"><div class="idle">Modo teste · <b>${n}</b> unidades concorrendo</div></div>`;
-    else reveal = `<div class="reveal" id="reveal${i}"><div class="idle">${PUBLICA ? `<b>${n}</b> unidade${n === 1 ? "" : "s"} inscrita${n === 1 ? "" : "s"}` : i === prox ? `<b>${n}</b> unidade${n === 1 ? "" : "s"} concorrendo` : "Aguardando o sorteio anterior"}</div></div>`;
+    else reveal = `<div class="reveal" id="reveal${i}"><div class="idle">${i === prox ? `<b>${n}</b> unidade${n === 1 ? "" : "s"} concorrendo` : "Aguardando o sorteio anterior"}</div></div>`;
     if (r) botao = `<p class="when">Sorteio oficial realizado em ${esc(fmt(r.quando))}${tt.length ? ` · depois de ${tt.length} teste${tt.length === 1 ? "" : "s"}` : ""}</p>`;
     else if (emTeste) botao = `<div style="margin-top:26px"><button id="btnDraw${i}" type="button" class="tbtn big">${ult ? "Rodar outro teste" : "Rodar teste"}</button></div>
-        <p class="note"><b>${PUBLICA ? "Versão pública, só testes." : "Modo teste ligado."}</b> Rode quantas vezes quiser: nenhum destes resultados vale. ${PUBLICA ? "O sorteio oficial foi feito pela administração e gravado em vídeo." : "Para o sorteio oficial, desligue o modo teste."}</p>`;
-    else if (PUBLICA) botao = `<p class="note" style="margin-top:26px"><b>Versão pública.</b> ${n === 1 ? "Com um único inscrito, a reserva foi confirmada sem sorteio." : n ? "" : "Ninguém se inscreveu para esta data."} O sorteio oficial foi feito pela administração e gravado em vídeo. Aqui só é possível rodar testes.</p>`;
+        <p class="note"><b>Modo teste ligado.</b> Rode quantas vezes quiser: nenhum destes resultados vale. Para voltar ao normal, desligue o modo teste.</p>`;
     else {
       const txt = n === 1 ? `Confirmar ${s.chave}` : `Sortear ${s.chave} · valendo`;
-      botao = `<div style="margin-top:26px"><button id="btnDraw${i}" type="button" class="primary big" ${i === prox && n ? "" : "disabled"}>${txt}</button></div>
-        <p class="note">${n === 1 ? "Só uma unidade se inscreveu para esta data, então <b>a reserva é dela, sem sorteio</b>." : n ? `Este é o <b>sorteio oficial</b>: roda uma vez só e o resultado fica registrado. Chance igual para todas as unidades.` : "Ninguém se inscreveu para esta data."}</p>`;
+      botao = `<div style="margin-top:26px"><button id="btnDraw${i}" type="button" class="primary big" ${i === prox && n && !PUBLICA ? "" : "disabled"}>${PUBLICA ? "🔒 " : ""}${txt}</button></div>
+        <p class="note">${PUBLICA && n ? `<b>Sorteio valendo bloqueado:</b> só a administração, logada, pode fazer o sorteio oficial.${n >= 2 ? " Para testar o sistema, ligue o <b>modo teste</b>." : ""}` : n === 1 ? "Só uma unidade se inscreveu para esta data, então <b>a reserva é dela, sem sorteio</b>." : n ? `Este é o <b>sorteio oficial</b>: roda uma vez só e o resultado fica registrado. Chance igual para todas as unidades.` : "Ninguém se inscreveu para esta data."}</p>`;
     }
     const lista = tt.length ? `<div class="kick" style="margin-top:34px">Testes realizados (não valem)</div><ol class="tl">${tt.map(t => `<li>${esc(rotulo(t.ganhador))} <span>${esc(t.quando.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }))}</span></li>`).join("")}</ol>` : "";
     if (r) direita = `<div class="kick">Lista de espera</div>` + (r.suplentes.length ? `<ol class="wait">${r.suplentes.map(id => `<li>${esc(rotulo(id))}</li>`).join("")}</ol>` : `<p class="note">Sem outras unidades inscritas.</p>`) + lista;
     else direita = `<div class="kick">Concorrendo · ${n}</div><div class="chips">${ins.map(id => `<div class="chip" data-u="${esc(id)}">${esc(rotulo(id))}</div>`).join("")}</div>` + lista;
-    const sw = podeTestar && !PUBLICA ? `<button id="sw${i}" type="button" class="sw ${modoTeste ? "on" : ""}" aria-pressed="${modoTeste}">Modo teste: ${modoTeste ? "LIGADO" : "desligado"}</button>` : "";
+    const sw = podeTestar ? `<button id="sw${i}" type="button" class="sw ${modoTeste ? "on" : ""}" aria-pressed="${modoTeste}">Modo teste: ${modoTeste ? "LIGADO" : "desligado"}</button>` : "";
     return `<section class="slide" data-nome="${s.chave}"><div class="draw">
       <div class="draw-l"><div class="klbl"><div class="kick">Sorteio ${i + 1} de ${SORTEIOS.length} · Reserva única ${s.dias}</div>${sw}</div>
         <h2><em>${s.chave}</em></h2>${reveal}${botao}</div>
@@ -416,7 +423,13 @@ function renderSorteios() {
 }
 
 function renderResultado() {
-  $("btnCopy").disabled = PUBLICA || resultados.filter(Boolean).length !== SORTEIOS.length;
+  const completo = resultados.filter(Boolean).length === SORTEIOS.length;
+  $("btnCopy").disabled = !completo || (PUBLICA && !FIXADO);
+  $("btnRegistro").hidden = PUBLICA || FIXADO || !completo;
+  $("btnRegistro").disabled = false;
+  $("logFix").innerHTML = FIXADO
+    ? `<b>Registro oficial.</b> ${SORTEIOS.map((s, i) => `${s.chave}: sorteado em ${esc(fmt(new Date(FIXADO.sorteios[i].quando)))}${FIXADO.sorteios[i].testes.length ? `, depois de ${FIXADO.sorteios[i].testes.length} teste${FIXADO.sorteios[i].testes.length === 1 ? "" : "s"}` : ""}`).join(" · ")}. Este resultado está gravado no arquivo <a href="https://github.com/MuriloBarbelli/sorteio-salao-grandspace/blob/main/resultado.json" target="_blank" rel="noopener">resultado.json</a>, e o <a href="https://github.com/MuriloBarbelli/sorteio-salao-grandspace/commits/main/resultado.json" target="_blank" rel="noopener">histórico do GitHub</a> mostra quando ele foi publicado e que nunca foi alterado.`
+    : "";
   $("results").innerHTML = SORTEIOS.map((s, i) => {
     const r = resultados[i];
     const w = r ? (r.ganhador ? `<div class="w">${esc(rotulo(r.ganhador))}</div>` : `<div class="w none">Sem inscritos</div>`) : `<div class="w none">A sortear</div>`;
@@ -434,10 +447,14 @@ function mostrar(n) {
   $("progress").innerHTML = l.map((el, i) => `<i class="${i === atual ? "on" : i < atual ? "done" : ""}" title="${el.dataset.nome}"></i>`).join("");
   $("btnPrev").disabled = rodando || atual === 0;
   $("btnNext").disabled = rodando || atual === l.length - 1;
+  const ativo = l[atual];
+  $("stage").classList.toggle("teste", modoTeste && !!ativo && !!ativo.querySelector(".tbtn, .reveal.tst"));
 }
 function renderTudo() {
-  $("stage").classList.toggle("teste", modoTeste || PUBLICA);
-  $("tbText").textContent = PUBLICA ? "VERSÃO PÚBLICA · SÓ TESTES · NÃO VALE" : "MODO TESTE · NÃO VALE";
+
+  $("fixPill").hidden = !FIXADO;
+  if (FIXADO) $("fixPill").textContent = `Resultado oficial fixado · sorteio de ${fmt(new Date(FIXADO.sorteios[0].quando))}`;
+
   $("adminPill").hidden = PUBLICA;
   $("btnLogin").textContent = PUBLICA ? "Entrar (administração)" : "Sair"; renderInscritos(); renderSorteios(); renderResultado(); mostrar(atual); }
 
@@ -545,11 +562,44 @@ $("btnFull").onclick = async () => { try { document.fullscreenElement ? await do
 $("btnCopy").onclick = async () => { try { await navigator.clipboard.writeText(textoResultado()); $("copyMsg").textContent = "Copiado. É só colar no WhatsApp."; } catch { $("copyMsg").textContent = "Não consegui copiar. Tente de novo."; } };
 $("btnReset").onclick = () => { if (!rodando) $("confirm").classList.add("open"); };
 $("cancelReset").onclick = () => $("confirm").classList.remove("open");
-$("okReset").onclick = () => { resultados = []; testes = SORTEIOS.map(() => []); modoTeste = true; atual = 0; $("copyMsg").textContent = ""; $("confirm").classList.remove("open"); renderTudo(); };
+$("okReset").onclick = () => { resultados = []; testes = SORTEIOS.map(() => []); modoTeste = false; atual = 0; if (FIXADO) aplicarFixado(); $("copyMsg").textContent = ""; $("confirm").classList.remove("open"); renderTudo(); };
 $("btnTest").onclick = () => { if (!rodando) $("teste").classList.add("open"); };
 $("tClose").onclick = () => $("teste").classList.remove("open");
 $("tRun").onclick = testeReal;
 $("tRun2").onclick = testeFicticio;
+
+/* ---------- resultado fixado ---------- */
+function registroOficial() {
+  return JSON.stringify({
+    condominio: "Grand Space Alto da Lapa",
+    descricao: "Sorteio do salão de festas: Natal e Ano Novo",
+    gerado_em: new Date().toISOString(),
+    inscritos: ordenar(inscricoes.keys()).map(id => ({ unidade: id, datas: [...inscricoes.get(id).datas] })),
+    sorteios: SORTEIOS.map((s, i) => ({
+      data: s.chave, dias: s.dias,
+      quando: resultados[i].quando.toISOString(),
+      ganhador: resultados[i].ganhador || null,
+      lista_espera: resultados[i].suplentes,
+      testes: testes[i].map(t => ({ ganhador: t.ganhador, quando: t.quando.toISOString() })),
+    })),
+  }, null, 2);
+}
+function aplicarFixado() {
+  SORTEIOS.forEach((s, i) => {
+    const f = FIXADO.sorteios.find(x => x.data === s.chave);
+    if (!f) return;
+    resultados[i] = { ganhador: f.ganhador, suplentes: f.lista_espera || [], quando: new Date(f.quando) };
+    testes[i] = (f.testes || []).map(t => ({ ganhador: t.ganhador, quando: new Date(t.quando) }));
+  });
+  modoTeste = false;
+}
+$("btnRegistro").onclick = async () => {
+  try { await navigator.clipboard.writeText(registroOficial()); $("copyMsg").textContent = "Registro copiado. Cole na conversa com o Claude para fixar no GitHub."; }
+  catch { $("copyMsg").textContent = "Não consegui copiar. Tente de novo."; }
+};
+fetch("resultado.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => {
+  if (j && Array.isArray(j.sorteios) && j.sorteios.length) { FIXADO = j; aplicarFixado(); renderTudo(); }
+}).catch(() => {});
 
 /* ---------- login da administração ---------- */
 async function derivar(senha) {
@@ -560,7 +610,7 @@ async function derivar(senha) {
 }
 $("btnLogin").onclick = () => {
   if (rodando) return;
-  if (!PUBLICA) { PUBLICA = true; modoTeste = true; renderTudo(); return; }
+  if (!PUBLICA) { PUBLICA = true; modoTeste = false; renderTudo(); return; }
   $("lMsg").textContent = SENHA_HASH ? "" : "Senha ainda não configurada nesta página.";
   $("login").classList.add("open"); $("senha").value = ""; setTimeout(() => $("senha").focus(), 50);
 };
@@ -571,7 +621,7 @@ $("fLogin").addEventListener("submit", async e => {
   $("lMsg").textContent = "Conferindo…";
   try {
     if (await derivar($("senha").value) === SENHA_HASH) {
-      PUBLICA = false; modoTeste = true; $("senha").value = ""; $("login").classList.remove("open"); renderTudo();
+      PUBLICA = false; modoTeste = false; $("senha").value = ""; $("login").classList.remove("open"); renderTudo();
     } else $("lMsg").textContent = "Senha incorreta.";
   } catch { $("lMsg").textContent = "Este navegador não conseguiu conferir a senha."; }
 });

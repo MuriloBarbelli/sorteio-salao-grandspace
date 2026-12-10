@@ -9,13 +9,17 @@ A página é um único arquivo, [`index.html`](index.html), que roda no navegado
 
 ## Quem pode sortear valendo
 
-Qualquer pessoa pode abrir a página e rodar testes: nesse modo a tela inteira fica marcada com a faixa amarela "não vale". O botão de sorteio valendo só aparece depois do login da administração (botão "Entrar (administração)" no canto da tela), e aí aparece o selo verde "Administração conectada".
+Qualquer pessoa pode abrir a página. O botão de sorteio valendo aparece bloqueado (🔒) para quem não está logado. Ligando o **modo teste**, a tela ganha a faixa amarela "MODO TESTE · NÃO VALE" e libera sorteios de teste, quantos a pessoa quiser.
 
-A senha não está no código. O código guarda apenas uma "impressão digital" dela (`SENHA_HASH`, gerada com PBKDF2-SHA256 e 600 mil rodadas), da qual não dá para voltar à senha. O sorteio feito pela administração usa exatamente esta mesma página e o mesmo código.
+Só a administração, depois de entrar com a senha (botão "Entrar (administração)"), consegue fazer o sorteio valendo. Nesse caso aparece o selo verde "Administração conectada". A senha não está no código: o código guarda apenas uma "impressão digital" dela (`SENHA_HASH`, PBKDF2-SHA256 com 600 mil rodadas), da qual não dá para voltar à senha.
+
+## Resultado fixado
+
+Depois do sorteio oficial, o registro completo (unidades inscritas, data e hora de cada sorteio, vencedor, lista de espera e os testes feitos antes) foi gravado no arquivo [`resultado.json`](resultado.json). Quando esse arquivo existe, a página mostra o resultado oficial para todo mundo, com o selo "Resultado oficial fixado". O [histórico de alterações do arquivo](https://github.com/MuriloBarbelli/sorteio-salao-grandspace/commits/main/resultado.json) mostra quando ele foi publicado e prova que não foi alterado depois.
 
 ## Onde está o sorteio
 
-O sorteio acontece em três funções curtas no `index.html`, entre as [linhas 321 e 337](index.html#L321-L337):
+O sorteio acontece em três funções curtas no `index.html`, entre as [linhas 328 e 344](index.html#L328-L344):
 
 ```js
 /* ---------- aleatoriedade: inteiro uniforme em [0, n) sem viés ---------- */
