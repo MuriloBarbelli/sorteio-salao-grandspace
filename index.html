@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorteio do Salão Grand Space</title>
+<meta name="claude:search" content="Apresentação em tela cheia para conduzir ao vivo o sorteio das reservas do salão de festas de Natal e Ano Novo de um condomínio. Mostra as unidades inscritas, sorteia com roleta animada e lista de espera, tem um modo teste com faixa amarela para rodas de ensaio que não valem e um painel que simula milhares de sorteios para conferir que todos têm a mesma chance.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* VOICE: festivo mas sóbrio, para gravar e mostrar aos condôminos.
+   IDEA: o próprio comunicado de Natal do Grand Space virando palco do sorteio.
+   PICTURE: a roleta grande no centro de cada sorteio.
+   COLOUR and TYPE: off-white, vermelho #c8303c, verde #1f6b45, dourado #c9a24a; Fraunces + Nunito.
+   LAYOUT: palco fixo 16:9 (1920x1080) escalado, uma fase por tela. */
+:root{--bg:#d9d6cf;--paper:#fbfaf7;--panel:#fff;--line:#e3ddd0;--ink:#1d1f24;--muted:#6b6a66;--red:#c8303c;--green:#1f6b45;--gold:#c9a24a;--goldt:#8a6a1e;--serif:"Fraunces",Georgia,serif;--sans:"Nunito","Segoe UI",system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden}
+h1,h2,h3,p{margin:0}
+#viewport{position:fixed;inset:0}
+#stage{width:1920px;height:1080px;background:var(--paper);position:absolute;left:50%;top:50%;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.15);overflow:hidden}
+.lights{position:absolute;left:0;top:0;width:1920px;height:120px;pointer-events:none}
+.top{display:flex;justify-content:space-between;align-items:center;margin:0 96px;padding:96px 0 22px;border-bottom:3px solid var(--green);position:relative}
+.logo{border:3px solid var(--gold);border-radius:10px;padding:4px;background:#fff}
+.logo img{height:70px;display:block;border-radius:6px}
+.tag{font-family:var(--serif);font-style:italic;font-weight:600;font-size:30px;color:var(--green)}
+.bottom{margin-top:auto;display:flex;justify-content:space-between;align-items:center;padding:22px 96px;border-top:1px solid var(--line)}
+.bottom .adm{font-size:22px;color:var(--goldt);font-weight:700}
+.sindi{height:40px}
+.progress{display:flex;gap:10px;align-items:center}
+.progress i{width:12px;height:12px;border-radius:50%;background:var(--line);display:block}
+.progress i.on{background:var(--red);width:36px;border-radius:6px}
+.progress i.done{background:var(--green)}
+.slide{display:none;flex:1;padding:44px 96px 0;min-height:0}
+.slide.active{display:flex;flex-direction:column}
+.kick{font-size:24px;font-weight:700;color:var(--goldt)}
+h1{font-family:var(--serif);font-size:124px;font-weight:700;line-height:1;color:var(--red);margin-top:20px}
+h1 em,h2 em{color:var(--green);font-style:italic}
+h2{font-family:var(--serif);font-size:80px;font-weight:700;line-height:1.02;margin-top:10px;color:var(--red)}
+.lead{font-size:36px;line-height:1.45;margin-top:30px;max-width:30em}
+.dates{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:auto;margin-bottom:48px}
+.date{border:3px dashed var(--green);border-radius:18px;padding:26px 36px;text-align:center}
+.date.r{border-color:var(--red)}
+.date small{display:block;font-size:24px}
+.date b{display:block;font-family:var(--serif);font-size:84px;line-height:1.1;color:var(--green)}
+.date.r b{color:var(--red)}
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:40px}
+.rule{display:grid;grid-template-columns:84px 1fr;gap:26px;padding:30px 36px;background:var(--panel);border:2px solid var(--line);border-radius:18px}
+.rule .ic{width:84px;height:84px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font:700 38px var(--serif)}
+.rule h3{font-size:34px;font-weight:800}
+.rule p{font-size:26px;color:var(--muted);line-height:1.4;margin-top:8px}
+.rule p b{color:var(--ink)}
+.head-row{display:flex;justify-content:space-between;align-items:end;gap:24px}
+table.ins{border-collapse:collapse;width:100%;margin-top:36px;background:var(--panel);border:2px solid var(--line)}
+.ins th{background:#f3efe4;font-size:20px;font-weight:800;color:var(--goldt);padding:14px 24px;text-align:center}
+.ins td{font-size:34px;padding:14px 24px;border-top:1px solid var(--line);text-align:center}
+.ins th.l,.ins td.l{text-align:left}
+.ins td.u{font-weight:800}
+.ok{color:var(--green);font-weight:800}.no{color:#cdc6b8}
+.totais{display:flex;gap:40px;margin-top:26px;font-size:26px;color:var(--muted)}
+.totais b{color:var(--ink);font-size:34px}
+.pill{font-size:19px;padding:7px 16px;border-radius:999px;background:#eaf3ee;color:var(--green);font-weight:700;white-space:nowrap}
+.pill.warn{background:#f8e2e4;color:var(--red)}
+.draw{display:grid;grid-template-columns:1fr 640px;gap:56px;flex:1;min-height:0;padding-bottom:40px}
+.draw-l{display:flex;flex-direction:column}
+.draw-r{border-left:2px solid var(--line);padding-left:56px;display:flex;flex-direction:column}
+.reveal{margin-top:30px;min-height:290px;background:#fff;border:3px dashed var(--line);border-radius:20px;display:grid;place-items:center;text-align:center;padding:24px}
+.reveal .unit{font-family:var(--serif);font-size:96px;font-weight:700;line-height:1;white-space:nowrap}
+.reveal .unit small{display:block;font:800 24px var(--sans);color:var(--muted);margin-bottom:18px}
+.reveal .idle{font-size:40px;color:var(--muted)}
+.reveal .idle b{color:var(--green)}
+.reveal.rolling .unit{color:var(--muted)}
+.reveal.winner{background:var(--green);border:0;color:#fff}
+.reveal.winner .unit small{color:#f3e2b5}
+.note{font-size:24px;color:var(--muted);margin-top:20px;line-height:1.45}
+.note b{color:var(--ink)}
+.chips{display:grid;gap:14px;margin-top:20px;align-content:start}
+.chip{background:#fff;border:2px solid var(--line);border-radius:14px;padding:18px 24px;font-size:36px;font-weight:800;text-align:center;transition:transform .08s}
+.chip.hot{background:var(--red);border-color:var(--red);color:#fff;transform:scale(1.05)}
+.wait{margin:16px 0 0;padding-left:44px;font-size:34px;font-weight:700}
+.wait li{padding:4px 0}
+.when{font-size:20px;color:var(--muted);margin-top:14px}
+.results{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:34px}
+.res{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:30px 38px}
+.res .w{font-family:var(--serif);font-size:72px;font-weight:700;color:var(--green);margin-top:10px}
+.res .w.none{color:var(--muted);font-size:44px}
+.res .s{font-size:24px;color:var(--muted);margin-top:10px}
+.closing{margin-top:auto;padding-bottom:28px;font-family:var(--serif);font-style:italic;font-size:40px;color:var(--red);text-align:center}
+button,.filebtn{font:700 24px var(--sans);border-radius:10px;padding:16px 30px;cursor:pointer;border:2px solid var(--ink);background:transparent;color:var(--ink)}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button.primary:hover:not(:disabled){background:#a72532}
+button.big{font-size:36px;padding:24px 50px}
+button:disabled{opacity:.3;cursor:not-allowed}
+button:focus-visible,.filebtn:focus-within{outline:4px solid var(--gold);outline-offset:3px}
+.filebtn{position:relative;display:inline-block;font-size:20px;padding:12px 22px}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.msg{font-size:22px;color:var(--green);min-height:1.4em;margin-top:10px}
+.msg.err{color:var(--red)}
+#controls{position:fixed;right:14px;bottom:14px;display:flex;gap:8px;z-index:5;transition:opacity .3s}
+#controls.hide{opacity:0;pointer-events:none}
+#controls button{font-size:14px;padding:9px 14px;border-width:1.5px;background:rgba(251,250,247,.95);border-radius:6px}
+.overlay{position:fixed;inset:0;background:rgba(20,22,26,.55);display:none;place-items:center;padding:16px;z-index:10}
+.overlay.open{display:grid}
+.dialog{background:var(--paper);border-top:5px solid var(--gold);border-radius:10px;padding:26px;max-width:460px;display:grid;gap:14px;font-size:16px;max-height:92vh;overflow:auto}
+.dialog.wide{max-width:760px;width:100%}
+.dialog h3{font:700 24px var(--serif);color:var(--red)}
+.dialog h4{margin:6px 0 0;font-size:17px}
+.dialog p{color:var(--muted);line-height:1.5;margin:0}
+.dialog .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.dialog button{font-size:15px;padding:10px 16px}
+.dialog select{font:16px var(--sans);padding:9px;border-radius:8px;border:1.5px solid var(--line);background:#fff}
+.bars{display:grid;gap:6px;margin-top:4px}
+.bar{display:grid;grid-template-columns:150px 1fr 150px;gap:10px;align-items:center;font-size:15px}
+.bar .t{height:22px;background:#eee8dc;border-radius:5px;position:relative;overflow:hidden}
+.bar .t i{position:absolute;inset:0 auto 0 0;background:var(--green);border-radius:5px}
+.bar .t s{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--red)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums}
+.verd{padding:10px 14px;border-radius:8px;background:#eaf3ee;color:var(--green);font-weight:700;line-height:1.45}
+.verd.bad{background:#f8e2e4;color:var(--red)}
+.small{font-size:14px;color:var(--muted)}
+code{background:#f1ece1;padding:1px 5px;border-radius:4px;font-size:14px}
+/* código-fonte */
+pre.code{margin:0;max-height:58vh;overflow:auto;background:#1d1f24;color:#e9e4d8;border-radius:8px;padding:14px 0;font:13px/1.55 ui-monospace,Consolas,monospace;tab-size:2}
+pre.code .ln{display:block;padding:0 14px;white-space:pre}
+pre.code .ln:before{content:attr(data-n);display:inline-block;width:3.2em;margin-right:12px;color:#7d786c;text-align:right}
+pre.code .ln.hl{background:rgba(245,197,24,.16)}
+.expl{margin:0;padding-left:20px;color:var(--ink);line-height:1.5;font-size:15px}
+.expl li{margin:4px 0}
+/* modo teste */
+.tframe,.tbanner{display:none}
+#stage.teste .tframe{display:block;position:absolute;inset:0;border:18px solid #f5c518;pointer-events:none;z-index:4}
+#stage.teste .tbanner{display:flex;position:absolute;left:0;right:0;top:0;height:78px;z-index:5;align-items:center;justify-content:center;background:repeating-linear-gradient(-45deg,#f5c518 0 34px,#1d1f24 34px 68px)}
+.tbanner span{background:#f5c518;color:#1d1f24;font:900 40px var(--sans);letter-spacing:.06em;padding:6px 34px;border:5px solid #1d1f24;border-radius:10px}
+.reveal.tst{background:#fff4c2;border:5px dashed #c79a00}
+.reveal.tst .unit small{color:#8a6400}
+.reveal.tst .unit{color:var(--ink)}
+.sw{font-size:22px;padding:12px 22px;border-radius:999px;border:3px solid var(--line);background:#fff;color:var(--muted)}
+.sw.on{background:#f5c518;border-color:#1d1f24;color:#1d1f24;font-weight:900}
+button.tbtn{background:#1d1f24;border-color:#1d1f24;color:#f5c518}
+.tl{margin:12px 0 0;padding-left:44px;font-size:28px;font-weight:700;color:#8a6400}
+.tl li{padding:2px 0}
+.tl li span{font-size:20px;font-weight:600;color:var(--muted)}
+.klbl{display:flex;justify-content:space-between;align-items:center;gap:20px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+  <div class="tframe"></div><div class="tbanner"><span>MODO TESTE · NÃO VALE</span></div>
+  <svg class="lights" viewBox="0 0 1920 120" aria-hidden="true">
+    <path d="M0 10 Q480 90 960 20 T1920 10" stroke="#1f6b45" stroke-width="5" fill="none"/>
+    <g id="bulbs"></g>
+  </svg>
+  <div class="top">
+    <div class="logo"><img src="assets/grandspace.png" alt="Grand Space Alto da Lapa"></div>
+    <div class="tag">Sorteio do salão de festas · Natal e Ano Novo</div>
+  </div>
+
+  <section class="slide" data-nome="Abertura">
+    <div class="kick">Sorteio · 10/12/2026</div>
+    <h1>Salão de festas de<br><em>Natal</em> e <em>Ano Novo</em></h1>
+    <p class="lead">Olá! Este é o sorteio das reservas do salão de festas para as datas de fim de ano, com base nas inscrições recebidas pelo formulário até 09/12.</p>
+    <div class="dates">
+      <div class="date"><small>Natal</small><b>24 e 25/12</b></div>
+      <div class="date r"><small>Ano Novo</small><b>31/12 e 01/01</b></div>
+    </div>
+  </section>
+
+  <section class="slide" data-nome="Regras">
+    <div class="kick">Como funciona</div>
+    <h2>Regras do <em>sorteio</em></h2>
+    <div class="rules">
+      <div class="rule"><div class="ic">1</div><div><h3>Uma inscrição por unidade</h3><p>Se a mesma unidade enviou o formulário mais de uma vez, <b>vale o último envio</b>.</p></div></div>
+      <div class="rule"><div class="ic">2</div><div><h3>Reserva única por data</h3><p>Natal vale para <b>24 e 25/12</b> e Ano Novo para <b>31/12 e 01/01</b>, com a taxa de uso do Regulamento Interno.</p></div></div>
+      <div class="rule"><div class="ic">3</div><div><h3>Chance igual para todos</h3><p>Cada unidade inscrita na data tem <b>a mesma chance</b>. Com um único inscrito, a reserva é confirmada direto.</p></div></div>
+      <div class="rule"><div class="ic">4</div><div><h3>Lista de espera</h3><p>Os demais inscritos ficam na lista de espera, <b>na ordem sorteada</b>, em caso de desistência.</p></div></div>
+    </div>
+  </section>
+
+  <section class="slide" data-nome="Inscritos">
+    <div class="head-row">
+      <div><div class="kick">Conferência</div><h2>Unidades <em>inscritas</em></h2></div>
+      <div style="text-align:right">
+        <div style="display:flex;gap:14px;align-items:center;justify-content:flex-end">
+          <span id="fonte" class="pill"></span>
+          <label class="filebtn" for="arquivo">Carregar respostas do Forms<input id="arquivo" type="file" accept=".xlsx,.xls,.csv"></label>
+        </div>
+        <div id="erro" class="msg err" role="status"></div>
+      </div>
+    </div>
+    <table class="ins"><thead><tr><th class="l">Bloco</th><th class="l">Apartamento</th><th>Natal<br>24 e 25/12</th><th>Ano Novo<br>31/12 e 01/01</th><th class="l">Inscrição</th></tr></thead><tbody id="tb"></tbody></table>
+    <div class="totais" id="totais"></div>
+  </section>
+
+  <div id="drawSlides" style="display:contents"></div>
+
+  <section class="slide" data-nome="Resultado">
+    <div class="head-row">
+      <div><div class="kick">Resultado final</div><h2>Reservas <em>confirmadas</em></h2></div>
+      <div style="text-align:right"><button id="btnCopy" type="button" disabled>Copiar resultado para o WhatsApp</button><div id="copyMsg" class="msg" role="status"></div></div>
+    </div>
+    <div class="results" id="results"></div>
+    <p class="closing">Boas festas e um feliz Ano Novo!</p>
+  </section>
+
+  <div class="bottom">
+    <div class="adm">A Administração</div>
+    <div class="progress" id="progress"></div>
+    <img class="sindi" src="assets/sindicompany.png" alt="Sindicompany">
+  </div>
+</div></div>
+
+<div id="controls">
+  <button id="btnPrev" type="button">← Voltar</button>
+  <button id="btnNext" type="button">Avançar →</button>
+  <button id="btnTest" type="button">Testar sistema</button>
+  <button id="btnFull" type="button">Tela cheia</button>
+  <button id="btnReset" type="button">Recomeçar</button>
+</div>
+
+<div class="overlay" id="confirm" role="dialog" aria-modal="true" aria-labelledby="ct">
+  <div class="dialog">
+    <h3 id="ct">Recomeçar o sorteio?</h3>
+    <p>Os resultados são apagados e a apresentação volta para a abertura. Use para ensaiar antes de gravar.</p>
+    <div class="row"><button id="cancelReset" type="button" class="primary">Manter resultados</button><button id="okReset" type="button">Apagar e recomeçar</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="teste" role="dialog" aria-modal="true" aria-labelledby="tt">
+  <div class="dialog wide">
+    <h3 id="tt">Testes de confiabilidade</h3>
+    <p>Estes testes usam <b>a mesma função de sorteio</b> do botão da apresentação, rodando milhares de vezes, e não alteram os resultados oficiais.</p>
+    <h4>1. Simular o sorteio real</h4>
+    <div class="row">
+      <select id="tSorteio"></select>
+      <select id="tN"><option value="1000">1.000 vezes</option><option value="10000" selected>10.000 vezes</option><option value="100000">100.000 vezes</option></select>
+      <button id="tRun" type="button" class="primary">Rodar</button>
+    </div>
+    <div id="tOut1"></div>
+    <h4>2. Teste de equilíbrio com unidades fictícias</h4>
+    <div class="row">
+      <select id="tUnid"><option value="2">2 unidades</option><option value="5">5 unidades</option><option value="10" selected>10 unidades</option><option value="30">30 unidades</option></select>
+      <span class="small">100.000 sorteios</span>
+      <button id="tRun2" type="button" class="primary">Rodar</button>
+    </div>
+    <div id="tOut2"></div>
+    <p class="small">Como funciona: o vencedor é escolhido no clique pelo gerador criptográfico do navegador (<code>crypto.getRandomValues</code>), o mesmo usado em senhas e certificados. Números que criariam vantagem para alguma unidade são descartados e sorteados de novo, então a chance é exatamente igual. A roleta é só a animação: ela passa o mesmo número de vezes por cada unidade e para na sorteada.</p>
+    <h4>3. Código-fonte</h4>
+    <p>O código abaixo é lido da própria página que está rodando agora, não é uma cópia à parte.</p>
+    <div class="row"><button id="cTrecho" type="button" class="primary">Ver o trecho que sorteia</button><button id="cFull" type="button">Ver o código-fonte completo</button></div>
+    <div class="row"><button id="tClose" type="button">Fechar</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="codigo" role="dialog" aria-modal="true" aria-labelledby="cT">
+  <div class="dialog wide" style="max-width:1000px">
+    <h3 id="cT">Código-fonte</h3>
+    <div id="cInfo"></div>
+    <pre id="cPre" class="code"></pre>
+    <div class="row"><button id="cCopy" type="button">Copiar código</button><span id="cMsg" class="small" role="status"></span><button id="cVoltar" type="button" style="margin-left:auto">Voltar aos testes</button></div>
+  </div>
+</div>
+
+<script>
+{
+const SORTEIOS = [
+  { chave: "Natal", dias: "24 e 25/12" },
+  { chave: "Ano Novo", dias: "31/12 e 01/01" },
+];
+// Versão pública: sem dados de moradores. As inscrições são carregadas pelo botão
+// "Carregar respostas do Forms" (planilha Excel exportada do Microsoft Forms).
+const OFICIAL = [];
+
+let inscricoes = new Map(), duplicadas = [], resultados = [], rodando = false, atual = 0, modoTeste = false, testes = [[], []];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// luzinhas do varal
+$("bulbs").innerHTML = Array.from({ length: 16 }, (_, i) => {
+  const t = (i + .5) / 16, q = (a, c, b, u) => (1 - u) ** 2 * a + 2 * (1 - u) * u * c + u * u * b;
+  const [x, y] = t < .5 ? [q(0, 480, 960, t * 2), q(10, 90, 20, t * 2)] : [q(960, 1440, 1920, t * 2 - 1), q(20, -50, 10, t * 2 - 1)];
+  return `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + 10}" stroke="#1f6b45" stroke-width="3"/><circle cx="${x}" cy="${y + 20}" r="11" fill="${["#c8303c", "#c9a24a"][i % 2]}"/>`;
+}).join("");
+
+function ajustarEscala() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  $("stage").style.transform = `translate(-50%,-50%) scale(${s})`;
+}
+addEventListener("resize", ajustarEscala);
+
+/* ---------- aleatoriedade: inteiro uniforme em [0, n) sem viés ---------- */
+function aleatorio(n) {
+  const lim = Math.floor(0x100000000 / n) * n;   // descarta a sobra que favoreceria os primeiros
+  const r = new Uint32Array(1);
+  do crypto.getRandomValues(r); while (r[0] >= lim);
+  return r[0] % n;
+}
+function embaralhar(lista) {
+  const a = [...lista];
+  for (let i = a.length - 1; i > 0; i--) { const j = aleatorio(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+// A função usada no sorteio oficial E nos testes.
+function sortearVencedor(aptos) {
+  const vencedor = aptos[aleatorio(aptos.length)];
+  return { ganhador: vencedor, suplentes: embaralhar(aptos.filter(id => id !== vencedor)) };
+}
+
+/* ---------- dados ---------- */
+function chaveCol(k) {
+  const t = String(k ?? "").trim().toLowerCase();
+  if (t.startsWith("bloco") || t.startsWith("torre")) return "Bloco";
+  if (t.startsWith("apartamento")) return "Apartamento";
+  if (t.startsWith("data desejada") || t.startsWith("sorteios") || t.startsWith("data")) return "Data";
+  if (t.startsWith("hora de conclus")) return "Hora";
+  return String(k ?? "").trim();
+}
+function carregar(linhas, fonte, oficial) {
+  inscricoes = new Map(); duplicadas = [];
+  for (const bruta of linhas) {
+    const l = {};
+    for (const [k, v] of Object.entries(bruta)) { const c = chaveCol(k); if (!(c in l)) l[c] = v; }
+    const bloco = String(l.Bloco ?? "").trim().toUpperCase().replace(/[^A-Z]/g, "");
+    const apto = String(l.Apartamento ?? "").replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+    if (!bloco || !apto) continue;
+    const id = `${bloco}-${apto}`;
+    if (inscricoes.has(id)) duplicadas.push(id);
+    inscricoes.set(id, { bloco, apto, hora: String(l.Hora ?? ""), datas: new Set(SORTEIOS.filter(s => String(l.Data ?? "").includes(s.chave)).map(s => s.chave)) });
+  }
+  resultados = []; testes = SORTEIOS.map(() => []); modoTeste = false; atual = Math.min(atual, 2);
+  $("fonte").textContent = fonte;
+  $("fonte").className = oficial ? "pill" : "pill warn";
+  renderTudo();
+}
+const rotulo = id => { const u = inscricoes.get(id); return u ? `Bloco ${u.bloco} · Apto ${u.apto}` : id; };
+const ordenar = ids => [...ids].sort((a, b) => { const x = inscricoes.get(a), y = inscricoes.get(b); return x.bloco.localeCompare(y.bloco) || (+x.apto - +y.apto); });
+const inscritosEm = s => ordenar([...inscricoes].filter(([, u]) => u.datas.has(s.chave)).map(([id]) => id));
+const proximo = () => { for (let i = 0; i < SORTEIOS.length; i++) if (!resultados[i]) return i; return -1; };
+const fmt = d => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "medium" });
+
+/* ---------- telas ---------- */
+function renderInscritos() {
+  const ids = ordenar(inscricoes.keys());
+  $("tb").innerHTML = ids.map(id => { const u = inscricoes.get(id);
+    return `<tr><td class="l u">${esc(u.bloco)}</td><td class="l u">${esc(u.apto)}</td>${SORTEIOS.map(s => `<td>${u.datas.has(s.chave) ? '<span class="ok">✓</span>' : '<span class="no">–</span>'}</td>`).join("")}<td class="l" style="font-size:24px;color:var(--muted)">${esc(u.hora)}</td></tr>`; }).join("")
+    || `<tr><td colspan="5">Nenhuma inscrição válida no arquivo.</td></tr>`;
+  const d = [...new Set(duplicadas)];
+  $("totais").innerHTML = `<span><b>${ids.length}</b> unidades</span>` + SORTEIOS.map(s => `<span>${s.chave}: <b>${inscritosEm(s).length}</b></span>`).join("")
+    + `<span>${d.length ? `Repetidas (valeu o último envio): <b>${d.map(rotulo).map(esc).join(", ")}</b>` : "Nenhuma inscrição repetida"}</span>`;
+}
+
+function renderSorteios() {
+  const prox = proximo();
+  $("drawSlides").innerHTML = SORTEIOS.map((s, i) => {
+    const r = resultados[i], ins = inscritosEm(s), n = ins.length, tt = testes[i], ult = tt[tt.length - 1];
+    const podeTestar = !r && n >= 2, emTeste = modoTeste && podeTestar;
+    let reveal, botao = "", direita;
+    if (r) reveal = r.ganhador
+      ? `<div class="reveal winner" id="reveal${i}"><div class="unit"><small>${n === 1 ? "Reserva confirmada" : "Vencedor · sorteio oficial"}</small>${esc(rotulo(r.ganhador))}</div></div>`
+      : `<div class="reveal" id="reveal${i}"><div class="idle">Sem inscritos</div></div>`;
+    else if (emTeste && ult) reveal = `<div class="reveal tst" id="reveal${i}"><div class="unit"><small>Teste nº ${tt.length} · não vale</small>${esc(rotulo(ult.ganhador))}</div></div>`;
+    else if (emTeste) reveal = `<div class="reveal tst" id="reveal${i}"><div class="idle">Modo teste · <b>${n}</b> unidades concorrendo</div></div>`;
+    else reveal = `<div class="reveal" id="reveal${i}"><div class="idle">${i === prox ? `<b>${n}</b> unidade${n === 1 ? "" : "s"} concorrendo` : "Aguardando o sorteio anterior"}</div></div>`;
+    if (r) botao = `<p class="when">Sorteio oficial realizado em ${esc(fmt(r.quando))}${tt.length ? ` · depois de ${tt.length} teste${tt.length === 1 ? "" : "s"}` : ""}</p>`;
+    else if (emTeste) botao = `<div style="margin-top:26px"><button id="btnDraw${i}" type="button" class="tbtn big">${ult ? "Rodar outro teste" : "Rodar teste"}</button></div>
+        <p class="note"><b>Modo teste ligado.</b> Rode quantas vezes quiser: nenhum destes resultados vale. Para o sorteio oficial, desligue o modo teste.</p>`;
+    else {
+      const txt = n === 1 ? `Confirmar ${s.chave}` : `Sortear ${s.chave} · valendo`;
+      botao = `<div style="margin-top:26px"><button id="btnDraw${i}" type="button" class="primary big" ${i === prox && n ? "" : "disabled"}>${txt}</button></div>
+        <p class="note">${n === 1 ? "Só uma unidade se inscreveu para esta data, então <b>a reserva é dela, sem sorteio</b>." : n ? `Este é o <b>sorteio oficial</b>: roda uma vez só e o resultado fica registrado. Chance igual para todas as unidades.` : "Ninguém se inscreveu para esta data."}</p>`;
+    }
+    const lista = tt.length ? `<div class="kick" style="margin-top:34px">Testes realizados (não valem)</div><ol class="tl">${tt.map(t => `<li>${esc(rotulo(t.ganhador))} <span>${esc(t.quando.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }))}</span></li>`).join("")}</ol>` : "";
+    if (r) direita = `<div class="kick">Lista de espera</div>` + (r.suplentes.length ? `<ol class="wait">${r.suplentes.map(id => `<li>${esc(rotulo(id))}</li>`).join("")}</ol>` : `<p class="note">Sem outras unidades inscritas.</p>`) + lista;
+    else direita = `<div class="kick">Concorrendo · ${n}</div><div class="chips">${ins.map(id => `<div class="chip" data-u="${esc(id)}">${esc(rotulo(id))}</div>`).join("")}</div>` + lista;
+    const sw = podeTestar ? `<button id="sw${i}" type="button" class="sw ${modoTeste ? "on" : ""}" aria-pressed="${modoTeste}">Modo teste: ${modoTeste ? "LIGADO" : "desligado"}</button>` : "";
+    return `<section class="slide" data-nome="${s.chave}"><div class="draw">
+      <div class="draw-l"><div class="klbl"><div class="kick">Sorteio ${i + 1} de ${SORTEIOS.length} · Reserva única ${s.dias}</div>${sw}</div>
+        <h2><em>${s.chave}</em></h2>${reveal}${botao}</div>
+      <div class="draw-r">${direita}</div></div></section>`;
+  }).join("");
+  SORTEIOS.forEach((s, i) => {
+    const b = $("btnDraw" + i); if (b) b.onclick = () => sortear(i);
+    const w = $("sw" + i); if (w) w.onclick = () => { if (!rodando) { modoTeste = !modoTeste; renderTudo(); } };
+  });
+}
+
+function renderResultado() {
+  $("btnCopy").disabled = resultados.filter(Boolean).length !== SORTEIOS.length;
+  $("results").innerHTML = SORTEIOS.map((s, i) => {
+    const r = resultados[i];
+    const w = r ? (r.ganhador ? `<div class="w">${esc(rotulo(r.ganhador))}</div>` : `<div class="w none">Sem inscritos</div>`) : `<div class="w none">A sortear</div>`;
+    const esp = r && r.suplentes.length ? `<div class="s">Lista de espera: ${r.suplentes.map(rotulo).map(esc).join("; ")}</div>` : r ? `<div class="s">Sem lista de espera</div>` : "";
+    const nt = testes[i].length ? `<div class="s">${testes[i].length} teste${testes[i].length === 1 ? "" : "s"} antes do sorteio oficial</div>` : "";
+    return `<div class="res"><div class="kick">${s.chave} · ${s.dias}</div>${w}${esp}${nt}</div>`;
+  }).join("");
+}
+
+const slides = () => [...document.querySelectorAll("#stage .slide")];
+function mostrar(n) {
+  const l = slides();
+  atual = Math.max(0, Math.min(l.length - 1, n));
+  l.forEach((el, i) => el.classList.toggle("active", i === atual));
+  $("progress").innerHTML = l.map((el, i) => `<i class="${i === atual ? "on" : i < atual ? "done" : ""}" title="${el.dataset.nome}"></i>`).join("");
+  $("btnPrev").disabled = rodando || atual === 0;
+  $("btnNext").disabled = rodando || atual === l.length - 1;
+}
+function renderTudo() { $("stage").classList.toggle("teste", modoTeste); renderInscritos(); renderSorteios(); renderResultado(); mostrar(atual); }
+
+/* ---------- sorteio com roleta ---------- */
+function montarRoleta(aptos, vencedor, voltas) {
+  const seq = [];
+  for (let v = 0; v < voltas; v++) {
+    const volta = v === voltas - 1 ? [...embaralhar(aptos.filter(id => id !== vencedor)), vencedor] : embaralhar(aptos);
+    if (seq.length && volta.length > 1 && volta[0] === seq[seq.length - 1]) {
+      const lim = v === voltas - 1 ? volta.length - 1 : volta.length;
+      if (lim > 1) { const j = 1 + aleatorio(lim - 1); [volta[0], volta[j]] = [volta[j], volta[0]]; }
+    }
+    seq.push(...volta);
+  }
+  return seq;
+}
+function sortear(i) {
+  const teste = modoTeste;
+  if (rodando || resultados[i] || (!teste && i !== proximo())) return;
+  const aptos = inscritosEm(SORTEIOS[i]);
+  if (!aptos.length || (teste && aptos.length < 2)) return;
+  const res = { ...sortearVencedor(aptos), quando: new Date() };
+  if (aptos.length === 1 || matchMedia("(prefers-reduced-motion: reduce)").matches) { concluir(i, res, teste); return; }
+  const n = aptos.length, voltas = Math.max(2, Math.min(8, Math.round(48 / n)));
+  const seq = montarRoleta(aptos, res.ganhador, voltas);
+  rodando = true;
+  document.querySelectorAll("#stage button, #controls button").forEach(b => b.disabled = true);
+  const rv = $("reveal" + i); rv.className = "reveal rolling" + (teste ? " tst" : "");
+  const total = Math.min(9000, Math.max(6000, seq.length * 110));
+  const pesos = seq.map((_, k) => 1 + 14 * Math.pow(k / (seq.length - 1), 3));
+  const soma = pesos.reduce((a, b) => a + b, 0);
+  let k = 0;
+  const tick = () => {
+    const id = seq[k];
+    rv.innerHTML = `<div class="unit"><small>${teste ? "TESTE · " : ""}Sorteando · volta ${Math.floor(k / n) + 1} de ${voltas}</small>${esc(rotulo(id))}</div>`;
+    document.querySelectorAll(".slide.active .chip").forEach(c => c.classList.toggle("hot", c.dataset.u === id));
+    k++;
+    if (k < seq.length) setTimeout(tick, Math.max(40, total * pesos[k] / soma));
+    else setTimeout(() => concluir(i, res, teste), 900);
+  };
+  tick();
+}
+function concluir(i, res, teste) {
+  if (teste) testes[i].push(res); else resultados[i] = res;
+  rodando = false;
+  document.querySelectorAll("#controls button").forEach(b => b.disabled = false);
+  renderTudo();
+}
+
+/* ---------- testes ---------- */
+function barras(cont, total, esperado, nomes) {
+  const max = Math.max(...cont, esperado) * 1.1;
+  return `<div class="bars">${cont.map((c, j) => `<div class="bar"><span>${esc(nomes[j])}</span><div class="t"><i style="width:${c / max * 100}%"></i><s style="left:${esperado / max * 100}%"></s></div><span class="v">${c.toLocaleString("pt-BR")} · ${(c / total * 100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}%</span></div>`).join("")}</div>`;
+}
+const br = v => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function veredito(cont, total) {
+  const k = cont.length, e = total / k;
+  const chi = cont.reduce((a, c) => a + (c - e) ** 2 / e, 0);
+  // limite de 99,9% do qui-quadrado (aprox. Wilson-Hilferty)
+  const gl = k - 1, z = 3.09;
+  const lim = gl * Math.pow(1 - 2 / (9 * gl) + z * Math.sqrt(2 / (9 * gl)), 3);
+  const desvio = Math.max(...cont.map(c => Math.abs(c / total - 1 / k))) * 100;
+  const ok = chi <= lim;
+  return `<div class="verd ${ok ? "" : "bad"}">${ok ? "Equilibrado" : "Fora do esperado, rode de novo"}: chance esperada ${br(100 / k)}% para cada; maior diferença ${br(desvio)} ponto percentual. Teste qui-quadrado: ${br(chi)} (aprovado até ${br(lim)}).</div>`;
+}
+function testeReal() {
+  const s = SORTEIOS[+$("tSorteio").value], N = +$("tN").value, aptos = inscritosEm(s);
+  if (aptos.length < 2) { $("tOut1").innerHTML = `<p class="verd">${s.chave} tem ${aptos.length} inscrito${aptos.length === 1 ? "" : "s"}: não há o que sortear.</p>`; return; }
+  const cont = aptos.map(() => 0), pos = new Map(aptos.map((id, j) => [id, j]));
+  const t0 = performance.now();
+  for (let r = 0; r < N; r++) cont[pos.get(sortearVencedor(aptos).ganhador)]++;
+  $("tOut1").innerHTML = barras(cont, N, N / aptos.length, aptos.map(rotulo)) + veredito(cont, N) + `<p class="small">${N.toLocaleString("pt-BR")} sorteios em ${Math.round(performance.now() - t0)} ms. A linha vermelha marca o esperado.</p>`;
+}
+function testeFicticio() {
+  const k = +$("tUnid").value, N = 100000, ids = Array.from({ length: k }, (_, j) => j), cont = ids.map(() => 0);
+  for (let r = 0; r < N; r++) cont[sortearVencedor(ids).ganhador]++;
+  $("tOut2").innerHTML = barras(cont, N, N / k, ids.map(j => `Unidade ${j + 1}`)) + veredito(cont, N);
+}
+
+/* ---------- texto WhatsApp ---------- */
+function textoResultado() {
+  const l = ["*Grand Space Alto da Lapa*", "*Resultado do sorteio do salão de festas: Natal e Ano Novo*", ""];
+  SORTEIOS.forEach((s, i) => {
+    const r = resultados[i];
+    l.push(`*${s.chave} (${s.dias}):* ${r.ganhador ? rotulo(r.ganhador) : "sem inscritos"}`);
+    if (r.suplentes.length) l.push(`Lista de espera: ${r.suplentes.map(rotulo).join("; ")}`);
+    l.push("");
+  });
+  l.push("Boas festas!", "A Administração");
+  return l.join("\n");
+}
+
+/* ---------- controles ---------- */
+$("tSorteio").innerHTML = SORTEIOS.map((s, i) => `<option value="${i}">${s.chave}</option>`).join("");
+$("btnPrev").onclick = () => { if (!rodando) mostrar(atual - 1); };
+$("btnNext").onclick = () => { if (!rodando) mostrar(atual + 1); };
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { document.querySelectorAll(".overlay").forEach(o => o.classList.remove("open")); return; }
+  if (rodando || document.querySelector(".overlay.open")) return;
+  if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); mostrar(atual + 1); }
+  if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); mostrar(atual - 1); }
+});
+$("btnFull").onclick = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch { $("btnFull").textContent = "Use F11"; } };
+$("btnCopy").onclick = async () => { try { await navigator.clipboard.writeText(textoResultado()); $("copyMsg").textContent = "Copiado. É só colar no WhatsApp."; } catch { $("copyMsg").textContent = "Não consegui copiar. Tente de novo."; } };
+$("btnReset").onclick = () => { if (!rodando) $("confirm").classList.add("open"); };
+$("cancelReset").onclick = () => $("confirm").classList.remove("open");
+$("okReset").onclick = () => { resultados = []; testes = SORTEIOS.map(() => []); modoTeste = false; atual = 0; $("copyMsg").textContent = ""; $("confirm").classList.remove("open"); renderTudo(); };
+$("btnTest").onclick = () => { if (!rodando) $("teste").classList.add("open"); };
+$("tClose").onclick = () => $("teste").classList.remove("open");
+$("tRun").onclick = testeReal;
+$("tRun2").onclick = testeFicticio;
+
+/* ---------- visualizador do código ---------- */
+let fonteCache = null, codigoAtual = "";
+async function fonteCompleta() {
+  if (fonteCache) return fonteCache;
+  try { const r = await fetch(location.href, { cache: "no-store" }); if (r.ok) { const t = await r.text(); if (t.includes("function sortearVencedor")) return fonteCache = t; } } catch {}
+  return fonteCache = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+}
+function pintar(texto, inicio, destaque) {
+  codigoAtual = texto;
+  $("cPre").innerHTML = texto.split("\n").map((l, j) => `<span class="ln${destaque && destaque(j + inicio) ? " hl" : ""}" data-n="${j + inicio}">${esc(l) || " "}</span>`).join("");
+  $("cPre").scrollTop = 0;
+}
+function abrirCodigo() { $("teste").classList.remove("open"); $("codigo").classList.add("open"); $("cMsg").textContent = ""; }
+const FUNCOES = ["function aleatorio(", "function embaralhar(", "function sortearVencedor("];
+$("cTrecho").onclick = async () => {
+  abrirCodigo();
+  const fonte = await fonteCompleta(), linhas = fonte.split("\n");
+  const ini = linhas.findIndex(l => l.includes("aleatoriedade: inteiro uniforme"));
+  let fim = linhas.findIndex((l, j) => j > ini && l.startsWith("function sortearVencedor("));
+  while (fim > -1 && fim < linhas.length - 1 && linhas[fim].trim() !== "}") fim++;
+  if (ini < 0 || fim < 0) { pintar([aleatorio, embaralhar, sortearVencedor].map(String).join("\n\n"), 1); $("cInfo").innerHTML = "<p>Funções carregadas na memória da página.</p>"; return; }
+  $("cT").textContent = "Trecho que faz o sorteio";
+  $("cInfo").innerHTML = `<p>Linhas <b>${ini + 1} a ${fim + 1}</b> do código completo. É a mesma função chamada pelo botão do sorteio oficial, pelo modo teste e pelos testes de equilíbrio.</p>
+    <ol class="expl">
+      <li><b>crypto.getRandomValues</b> é o gerador aleatório criptográfico do navegador, o mesmo usado para criar senhas e chaves de segurança. Não depende do relógio nem de uma "semente" que alguém escolha. <a href="https://developer.mozilla.org/pt-BR/docs/Web/API/Crypto/getRandomValues" target="_blank" rel="noopener">Documentação oficial</a>.</li>
+      <li>Em <b>aleatorio(n)</b>, a linha do <b>lim</b> descarta os poucos números que dariam vantagem às primeiras unidades da lista e sorteia de novo. Assim cada unidade tem exatamente 1/n de chance.</li>
+      <li><b>sortearVencedor</b> escolhe o vencedor com aleatorio() e embaralha os demais para a lista de espera (algoritmo de Fisher-Yates em <b>embaralhar</b>).</li>
+      <li>Não existe nenhuma regra, peso ou nome de unidade nessas linhas: o código não sabe quem é quem.</li>
+    </ol>`;
+  pintar(linhas.slice(ini, fim + 1).join("\n"), ini + 1, n => /getRandomValues|const lim|while \(r\[0\] >= lim\)|aleatorio\(aptos\.length\)/.test(linhas[n - 1]));
+};
+$("cFull").onclick = async () => {
+  abrirCodigo();
+  const fonte = await fonteCompleta(), linhas = fonte.split("\n");
+  $("cT").textContent = "Código-fonte completo da página";
+  $("cInfo").innerHTML = `<p>${linhas.length} linhas, tudo o que a página executa. As linhas destacadas em amarelo são o trecho do sorteio.</p>`;
+  const ini = linhas.findIndex(l => l.includes("aleatoriedade: inteiro uniforme")) + 1;
+  let fim = linhas.findIndex((l, j) => j >= ini && l.startsWith("function sortearVencedor("));
+  while (fim > -1 && fim < linhas.length - 1 && linhas[fim].trim() !== "}") fim++;
+  pintar(fonte, 1, n => ini > 0 && n >= ini && n <= fim + 1);
+  const alvo = $("cPre").querySelector(".hl"); if (alvo) $("cPre").scrollTop = alvo.offsetTop - $("cPre").offsetTop - 60;
+};
+$("cCopy").onclick = async () => { try { await navigator.clipboard.writeText(codigoAtual); $("cMsg").textContent = "Copiado."; } catch { $("cMsg").textContent = "Não consegui copiar."; } };
+$("cVoltar").onclick = () => { $("codigo").classList.remove("open"); $("teste").classList.add("open"); };
+document.querySelectorAll(".overlay").forEach(o => o.addEventListener("click", e => { if (e.target === o) o.classList.remove("open"); }));
+
+$("arquivo").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $("erro").textContent = "";
+  try {
+    if (typeof XLSX === "undefined") throw new Error("lib");
+    const wb = XLSX.read(await f.arrayBuffer(), { type: "array" });
+    const linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "", raw: false });
+    const ch = new Set(Object.keys(linhas[0] || {}).map(chaveCol));
+    const faltam = ["Bloco", "Apartamento", "Data"].filter(k => !ch.has(k));
+    if (faltam.length) { $("erro").textContent = `Faltam as colunas: ${faltam.join(", ")}.`; return; }
+    carregar(linhas, `Arquivo: ${f.name}`, true);
+  } catch (err) {
+    $("erro").textContent = err.message === "lib" ? "A leitura de Excel não carregou. Verifique a internet e recarregue." : "Não consegui ler o arquivo. Baixe de novo pelo Forms.";
+  }
+  e.target.value = "";
+});
+
+let ocultar;
+function mostrarControles() { $("controls").classList.remove("hide"); clearTimeout(ocultar); ocultar = setTimeout(() => $("controls").classList.add("hide"), 2500); }
+document.addEventListener("mousemove", mostrarControles);
+mostrarControles();
+ajustarEscala();
+carregar(OFICIAL, "Nenhuma inscrição carregada", false);
+}
+</script>
+</body>
+</html>
