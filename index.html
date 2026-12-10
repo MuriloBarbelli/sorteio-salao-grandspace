@@ -209,7 +209,7 @@ button.tbtn{background:#1d1f24;border-color:#1d1f24;color:#f5c518}
   <section class="slide" data-nome="Resultado">
     <div class="head-row">
       <div><div class="kick">Resultado final</div><h2>Reservas <em>confirmadas</em></h2></div>
-      <div style="text-align:right"><button id="btnRegistro" type="button" hidden>Copiar registro para fixar</button> <button id="btnCopy" type="button" disabled>Copiar resultado para o WhatsApp</button><div id="copyMsg" class="msg" role="status"></div></div>
+      <div style="text-align:right"><button id="btnSubir" type="button" class="primary" hidden>Subir resultado oficial</button> <button id="btnRegistro" type="button" hidden>Copiar registro</button><div id="copyMsg" class="msg" role="status"></div></div>
     </div>
     <div class="results" id="results"></div>
     <div class="log" id="logFix"></div>
@@ -243,7 +243,20 @@ button.tbtn{background:#1d1f24;border-color:#1d1f24;color:#f5c518}
       <form id="fHash" class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="nova" type="password" autocomplete="new-password" aria-label="Senha nova"><button type="submit">Gerar código</button></form>
       <div id="hOut"></div>
     </details>
+    <details><summary class="small">Configurar envio automático ao GitHub</summary>
+      <p class="small" style="margin-top:8px">Cole a chave do GitHub e digite a senha da administração. A página gera a chave cifrada, que pode ficar no código público.</p>
+      <form id="fTok" style="display:grid;gap:8px;margin-top:8px"><input id="tokIn" type="password" autocomplete="off" placeholder="Chave do GitHub (github_pat_…)" aria-label="Chave do GitHub"><input id="tokPw" type="password" autocomplete="current-password" placeholder="Senha da administração" aria-label="Senha da administração"><button type="submit">Gerar chave cifrada</button></form>
+      <div id="tOut"></div>
+    </details>
     <div class="row"><button id="lClose" type="button">Fechar</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="subir" role="dialog" aria-modal="true" aria-labelledby="st">
+  <div class="dialog">
+    <h3 id="st">Subir o resultado oficial?</h3>
+    <p>O resultado, com data e hora de cada sorteio e os testes feitos antes, fica gravado no GitHub e aparece para todo mundo que abrir a página. Não dá para desfazer.</p>
+    <div class="row"><button id="sOk" type="button" class="primary">Subir e fixar</button><button id="sCancel" type="button">Cancelar</button></div>
   </div>
 </div>
 
@@ -305,6 +318,10 @@ const OFICIAL = [
 
 // Sem login, a página só roda testes. Com a senha da administração, libera o sorteio valendo.
 // A senha não fica no código: só a "impressão digital" dela (PBKDF2-SHA256, 600 mil rodadas).
+// Chave de acesso ao GitHub (só grava o arquivo resultado.json deste repositório),
+// guardada CIFRADA com a senha da administração (AES-GCM). Sem a senha, ela é inútil.
+const TOKEN_CIFRADO = "";
+let TOKEN = null;
 const SENHA_HASH = "40d4730cf7b91b4797387ebda962d640678cfa0e4b72a81ec978bfda41d02301";
 let PUBLICA = true;
 let FIXADO = null; // resultado oficial gravado em resultado.json no GitHub
@@ -424,8 +441,9 @@ function renderSorteios() {
 
 function renderResultado() {
   const completo = resultados.filter(Boolean).length === SORTEIOS.length;
-  $("btnCopy").disabled = !completo || (PUBLICA && !FIXADO);
-  $("btnRegistro").hidden = PUBLICA || FIXADO || !completo;
+  $("btnSubir").hidden = PUBLICA || FIXADO || !completo;
+  $("btnSubir").disabled = false;
+  $("btnRegistro").hidden = PUBLICA || FIXADO || !completo || !!TOKEN;
   $("btnRegistro").disabled = false;
   $("logFix").innerHTML = FIXADO
     ? `<b>Registro oficial.</b> ${SORTEIOS.map((s, i) => `${s.chave}: sorteado em ${esc(fmt(new Date(FIXADO.sorteios[i].quando)))}${FIXADO.sorteios[i].testes.length ? `, depois de ${FIXADO.sorteios[i].testes.length} teste${FIXADO.sorteios[i].testes.length === 1 ? "" : "s"}` : ""}`).join(" · ")}. Este resultado está gravado no arquivo <a href="https://github.com/MuriloBarbelli/sorteio-salao-grandspace/blob/main/resultado.json" target="_blank" rel="noopener">resultado.json</a>, e o <a href="https://github.com/MuriloBarbelli/sorteio-salao-grandspace/commits/main/resultado.json" target="_blank" rel="noopener">histórico do GitHub</a> mostra quando ele foi publicado e que nunca foi alterado.`
@@ -453,9 +471,9 @@ function mostrar(n) {
 function renderTudo() {
 
   $("fixPill").hidden = !FIXADO;
-  if (FIXADO) $("fixPill").textContent = `Resultado oficial fixado · sorteio de ${fmt(new Date(FIXADO.sorteios[0].quando))}`;
+  if (FIXADO) $("fixPill").textContent = `Resultado oficial fixado · ${new Date(FIXADO.sorteios[0].quando).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}`;
 
-  $("adminPill").hidden = PUBLICA;
+  $("adminPill").hidden = PUBLICA || !!FIXADO;
   $("btnLogin").textContent = PUBLICA ? "Entrar (administração)" : "Sair"; renderInscritos(); renderSorteios(); renderResultado(); mostrar(atual); }
 
 /* ---------- sorteio com roleta ---------- */
@@ -559,7 +577,6 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); mostrar(atual - 1); }
 });
 $("btnFull").onclick = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch { $("btnFull").textContent = "Use F11"; } };
-$("btnCopy").onclick = async () => { try { await navigator.clipboard.writeText(textoResultado()); $("copyMsg").textContent = "Copiado. É só colar no WhatsApp."; } catch { $("copyMsg").textContent = "Não consegui copiar. Tente de novo."; } };
 $("btnReset").onclick = () => { if (!rodando) $("confirm").classList.add("open"); };
 $("cancelReset").onclick = () => $("confirm").classList.remove("open");
 $("okReset").onclick = () => { resultados = []; testes = SORTEIOS.map(() => []); modoTeste = false; atual = 0; if (FIXADO) aplicarFixado(); $("copyMsg").textContent = ""; $("confirm").classList.remove("open"); renderTudo(); };
@@ -601,6 +618,62 @@ fetch("resultado.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null)
   if (j && Array.isArray(j.sorteios) && j.sorteios.length) { FIXADO = j; aplicarFixado(); renderTudo(); }
 }).catch(() => {});
 
+/* ---------- envio ao GitHub ---------- */
+const REPO = "MuriloBarbelli/sorteio-salao-grandspace";
+const b64 = u8 => btoa(String.fromCharCode(...u8));
+const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function chaveAES(senha) {
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey("raw", enc.encode(senha), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: enc.encode("grandspace-token-2026"), iterations: 600000, hash: "SHA-256" }, k, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function cifrar(texto, senha) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await chaveAES(senha), new TextEncoder().encode(texto)));
+  return b64(iv) + "." + b64(c);
+}
+async function decifrar(pacote, senha) {
+  const [iv, c] = pacote.split(".").map(unb64);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await chaveAES(senha), c));
+}
+$("fTok").addEventListener("submit", async e => {
+  e.preventDefault();
+  const t = $("tokIn").value.trim(), pw = $("tokPw").value;
+  if (!t || await derivar(pw) !== SENHA_HASH) { $("tOut").innerHTML = `<p class="small">Confira a chave e a senha.</p>`; return; }
+  const pac = await cifrar(t, pw); $("tokIn").value = ""; $("tokPw").value = "";
+  $("tOut").innerHTML = `<p class="small">Chave cifrada (pode mandar para o Claude):</p><div class="hash">${esc(pac)}</div>`;
+});
+async function subirResultado() {
+  const url = `https://api.github.com/repos/${REPO}/contents/resultado.json`;
+  const h = { Authorization: `Bearer ${TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  const atual = await fetch(url, { headers: h, cache: "no-store" });
+  if (atual.ok) throw new Error("ja");
+  if (atual.status !== 404) throw new Error("acesso");
+  const reg = registroOficial();
+  const bytes = new TextEncoder().encode(reg);
+  let bin = ""; bytes.forEach(x => bin += String.fromCharCode(x));
+  const r = await fetch(url, { method: "PUT", headers: { ...h, "Content-Type": "application/json" },
+    body: JSON.stringify({ message: `Resultado oficial do sorteio do salão (${fmt(resultados[0].quando)})`, content: btoa(bin), branch: "main" }) });
+  if (!r.ok) throw new Error("envio");
+  const j = await r.json();
+  return { reg: JSON.parse(reg), commit: j.commit && j.commit.html_url };
+}
+$("btnSubir").onclick = () => { if (!rodando) $("subir").classList.add("open"); };
+$("sCancel").onclick = () => $("subir").classList.remove("open");
+$("sOk").onclick = async () => {
+  $("subir").classList.remove("open");
+  if (!TOKEN) { try { await navigator.clipboard.writeText(registroOficial()); $("copyMsg").textContent = "Envio automático não configurado. Registro copiado: cole na conversa com o Claude."; } catch { $("copyMsg").textContent = "Envio automático não configurado."; } return; }
+  $("btnSubir").disabled = true; $("copyMsg").textContent = "Gravando no GitHub…";
+  try {
+    const { reg, commit } = await subirResultado();
+    FIXADO = reg; aplicarFixado(); renderTudo();
+    $("copyMsg").innerHTML = `Resultado gravado no GitHub${commit ? ` (<a href="${esc(commit)}" target="_blank" rel="noopener">ver registro</a>)` : ""}. Em 1 a 2 minutos todos passam a ver.`;
+  } catch (err) {
+    $("btnSubir").disabled = false;
+    $("copyMsg").textContent = err.message === "ja" ? "Já existe um resultado fixado no GitHub. Nada foi alterado." : err.message === "acesso" ? "O GitHub recusou a chave. Ela pode ter expirado." : "Não consegui gravar. Confira a internet e tente de novo.";
+  }
+};
+
 /* ---------- login da administração ---------- */
 async function derivar(senha) {
   const enc = new TextEncoder();
@@ -610,7 +683,7 @@ async function derivar(senha) {
 }
 $("btnLogin").onclick = () => {
   if (rodando) return;
-  if (!PUBLICA) { PUBLICA = true; modoTeste = false; renderTudo(); return; }
+  if (!PUBLICA) { PUBLICA = true; TOKEN = null; modoTeste = false; renderTudo(); return; }
   $("lMsg").textContent = SENHA_HASH ? "" : "Senha ainda não configurada nesta página.";
   $("login").classList.add("open"); $("senha").value = ""; setTimeout(() => $("senha").focus(), 50);
 };
@@ -621,6 +694,7 @@ $("fLogin").addEventListener("submit", async e => {
   $("lMsg").textContent = "Conferindo…";
   try {
     if (await derivar($("senha").value) === SENHA_HASH) {
+      try { TOKEN = TOKEN_CIFRADO ? await decifrar(TOKEN_CIFRADO, $("senha").value) : null; } catch { TOKEN = null; }
       PUBLICA = false; modoTeste = false; $("senha").value = ""; $("login").classList.remove("open"); renderTudo();
     } else $("lMsg").textContent = "Senha incorreta.";
   } catch { $("lMsg").textContent = "Este navegador não conseguiu conferir a senha."; }

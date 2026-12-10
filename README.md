@@ -15,11 +15,11 @@ Só a administração, depois de entrar com a senha (botão "Entrar (administra�
 
 ## Resultado fixado
 
-Depois do sorteio oficial, o registro completo (unidades inscritas, data e hora de cada sorteio, vencedor, lista de espera e os testes feitos antes) foi gravado no arquivo [`resultado.json`](resultado.json). Quando esse arquivo existe, a página mostra o resultado oficial para todo mundo, com o selo "Resultado oficial fixado". O [histórico de alterações do arquivo](https://github.com/MuriloBarbelli/sorteio-salao-grandspace/commits/main/resultado.json) mostra quando ele foi publicado e prova que não foi alterado depois.
+Depois do sorteio oficial, a administração clica em "Subir resultado oficial" e a própria página grava o registro completo no GitHub. A chave de acesso que permite essa gravação está no código apenas cifrada com a senha da administração (`TOKEN_CIFRADO`, AES-GCM), e só consegue alterar este repositório. O registro completo (unidades inscritas, data e hora de cada sorteio, vencedor, lista de espera e os testes feitos antes) fica no arquivo [`resultado.json`](resultado.json). Quando esse arquivo existe, a página mostra o resultado oficial para todo mundo, com o selo "Resultado oficial fixado". O [histórico de alterações do arquivo](https://github.com/MuriloBarbelli/sorteio-salao-grandspace/commits/main/resultado.json) mostra quando ele foi publicado e prova que não foi alterado depois.
 
 ## Onde está o sorteio
 
-O sorteio acontece em três funções curtas no `index.html`, entre as [linhas 328 e 344](index.html#L328-L344):
+O sorteio acontece em três funções curtas no `index.html`, entre as [linhas 345 e 361](index.html#L345-L361):
 
 ```js
 /* ---------- aleatoriedade: inteiro uniforme em [0, n) sem viés ---------- */
