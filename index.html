@@ -142,19 +142,24 @@ button.tbtn{background:#1d1f24;border-color:#1d1f24;color:#f5c518}
 .tl{margin:12px 0 0;padding-left:44px;font-size:28px;font-weight:700;color:#8a6400}
 .tl li{padding:2px 0}
 .tl li span{font-size:20px;font-weight:600;color:var(--muted)}
+.adminpill{background:var(--green);color:#fff;font-weight:800;font-size:22px;padding:10px 22px;border-radius:999px}
+.adminpill[hidden]{display:none}
+.dialog input[type=password]{font:16px var(--sans);padding:10px;border-radius:8px;border:1.5px solid var(--line);width:100%}
+.hash{word-break:break-all;background:#f1ece1;padding:8px;border-radius:6px;font:13px ui-monospace,monospace}
 .klbl{display:flex;justify-content:space-between;align-items:center;gap:20px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div id="viewport"><div id="stage">
-  <div class="tframe"></div><div class="tbanner"><span>VERSÃO PÚBLICA · SÓ TESTES · NÃO VALE</span></div>
+  <div class="tframe"></div><div class="tbanner"><span id="tbText">VERSÃO PÚBLICA · SÓ TESTES · NÃO VALE</span></div>
   <svg class="lights" viewBox="0 0 1920 120" aria-hidden="true">
     <path d="M0 10 Q480 90 960 20 T1920 10" stroke="#1f6b45" stroke-width="5" fill="none"/>
     <g id="bulbs"></g>
   </svg>
   <div class="top">
     <div class="logo"><img src="assets/grandspace.png" alt="Grand Space Alto da Lapa"></div>
+    <div id="adminPill" class="adminpill" hidden>● Administração conectada · sorteio oficial liberado</div>
     <div class="tag">Sorteio do salão de festas · Natal e Ano Novo</div>
   </div>
 
@@ -218,6 +223,22 @@ button.tbtn{background:#1d1f24;border-color:#1d1f24;color:#f5c518}
   <button id="btnTest" type="button">Testar sistema</button>
   <button id="btnFull" type="button">Tela cheia</button>
   <button id="btnReset" type="button">Recomeçar</button>
+  <button id="btnLogin" type="button">Entrar (administração)</button>
+</div>
+
+<div class="overlay" id="login" role="dialog" aria-modal="true" aria-labelledby="lt">
+  <div class="dialog">
+    <h3 id="lt">Entrar como administração</h3>
+    <p>Com a senha, a página libera o botão de sorteio valendo. Sem ela, só é possível rodar testes.</p>
+    <form id="fLogin" class="row" style="flex-wrap:nowrap"><input id="senha" type="password" autocomplete="current-password" aria-label="Senha"><button type="submit" class="primary">Entrar</button></form>
+    <div id="lMsg" class="small" role="status"></div>
+    <details><summary class="small">Configurar uma senha nova</summary>
+      <p class="small" style="margin-top:8px">Digite a senha desejada e gere o código. Esse código (não a senha) é o que vai no arquivo da página.</p>
+      <form id="fHash" class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="nova" type="password" autocomplete="new-password" aria-label="Senha nova"><button type="submit">Gerar código</button></form>
+      <div id="hOut"></div>
+    </details>
+    <div class="row"><button id="lClose" type="button">Fechar</button></div>
+  </div>
 </div>
 
 <div class="overlay" id="confirm" role="dialog" aria-modal="true" aria-labelledby="ct">
@@ -276,7 +297,10 @@ const OFICIAL = [
   { Bloco: "B", Apartamento: "111", Data: "Ano Novo (31/12 e 01/01);" },
 ];
 
-const PUBLICA = true; // versão pública: só modo teste, sem sorteio valendo
+// Sem login, a página só roda testes. Com a senha da administração, libera o sorteio valendo.
+// A senha não fica no código: só a "impressão digital" dela (PBKDF2-SHA256, 600 mil rodadas).
+const SENHA_HASH = "40d4730cf7b91b4797387ebda962d640678cfa0e4b72a81ec978bfda41d02301";
+let PUBLICA = true;
 let inscricoes = new Map(), duplicadas = [], resultados = [], rodando = false, atual = 0, modoTeste = false, testes = [[], []];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -333,7 +357,7 @@ function carregar(linhas, fonte, oficial) {
     if (inscricoes.has(id)) duplicadas.push(id);
     inscricoes.set(id, { bloco, apto, hora: String(l.Hora ?? ""), datas: new Set(SORTEIOS.filter(s => String(l.Data ?? "").includes(s.chave)).map(s => s.chave)) });
   }
-  resultados = []; testes = SORTEIOS.map(() => []); modoTeste = PUBLICA; atual = Math.min(atual, 2);
+  resultados = []; testes = SORTEIOS.map(() => []); modoTeste = true; atual = Math.min(atual, 2);
   $("fonte").textContent = fonte;
   $("fonte").className = oficial ? "pill" : "pill warn";
   renderTudo();
@@ -411,7 +435,11 @@ function mostrar(n) {
   $("btnPrev").disabled = rodando || atual === 0;
   $("btnNext").disabled = rodando || atual === l.length - 1;
 }
-function renderTudo() { $("stage").classList.toggle("teste", modoTeste); renderInscritos(); renderSorteios(); renderResultado(); mostrar(atual); }
+function renderTudo() {
+  $("stage").classList.toggle("teste", modoTeste || PUBLICA);
+  $("tbText").textContent = PUBLICA ? "VERSÃO PÚBLICA · SÓ TESTES · NÃO VALE" : "MODO TESTE · NÃO VALE";
+  $("adminPill").hidden = PUBLICA;
+  $("btnLogin").textContent = PUBLICA ? "Entrar (administração)" : "Sair"; renderInscritos(); renderSorteios(); renderResultado(); mostrar(atual); }
 
 /* ---------- sorteio com roleta ---------- */
 function montarRoleta(aptos, vencedor, voltas) {
@@ -517,11 +545,44 @@ $("btnFull").onclick = async () => { try { document.fullscreenElement ? await do
 $("btnCopy").onclick = async () => { try { await navigator.clipboard.writeText(textoResultado()); $("copyMsg").textContent = "Copiado. É só colar no WhatsApp."; } catch { $("copyMsg").textContent = "Não consegui copiar. Tente de novo."; } };
 $("btnReset").onclick = () => { if (!rodando) $("confirm").classList.add("open"); };
 $("cancelReset").onclick = () => $("confirm").classList.remove("open");
-$("okReset").onclick = () => { resultados = []; testes = SORTEIOS.map(() => []); modoTeste = PUBLICA; atual = 0; $("copyMsg").textContent = ""; $("confirm").classList.remove("open"); renderTudo(); };
+$("okReset").onclick = () => { resultados = []; testes = SORTEIOS.map(() => []); modoTeste = true; atual = 0; $("copyMsg").textContent = ""; $("confirm").classList.remove("open"); renderTudo(); };
 $("btnTest").onclick = () => { if (!rodando) $("teste").classList.add("open"); };
 $("tClose").onclick = () => $("teste").classList.remove("open");
 $("tRun").onclick = testeReal;
 $("tRun2").onclick = testeFicticio;
+
+/* ---------- login da administração ---------- */
+async function derivar(senha) {
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey("raw", enc.encode(senha), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode("grandspace-sorteio-2026"), iterations: 600000, hash: "SHA-256" }, k, 256);
+  return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+$("btnLogin").onclick = () => {
+  if (rodando) return;
+  if (!PUBLICA) { PUBLICA = true; modoTeste = true; renderTudo(); return; }
+  $("lMsg").textContent = SENHA_HASH ? "" : "Senha ainda não configurada nesta página.";
+  $("login").classList.add("open"); $("senha").value = ""; setTimeout(() => $("senha").focus(), 50);
+};
+$("lClose").onclick = () => $("login").classList.remove("open");
+$("fLogin").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!SENHA_HASH) { $("lMsg").textContent = "Senha ainda não configurada nesta página."; return; }
+  $("lMsg").textContent = "Conferindo…";
+  try {
+    if (await derivar($("senha").value) === SENHA_HASH) {
+      PUBLICA = false; modoTeste = true; $("senha").value = ""; $("login").classList.remove("open"); renderTudo();
+    } else $("lMsg").textContent = "Senha incorreta.";
+  } catch { $("lMsg").textContent = "Este navegador não conseguiu conferir a senha."; }
+});
+$("fHash").addEventListener("submit", async e => {
+  e.preventDefault();
+  const v = $("nova").value;
+  if (v.length < 10) { $("hOut").innerHTML = `<p class="small">Use pelo menos 10 caracteres.</p>`; return; }
+  $("hOut").innerHTML = `<p class="small">Gerando…</p>`;
+  const h = await derivar(v); $("nova").value = "";
+  $("hOut").innerHTML = `<p class="small">Código da senha:</p><div class="hash">${h}</div>`;
+});
 
 /* ---------- visualizador do código ---------- */
 let fonteCache = null, codigoAtual = "";
