@@ -9,7 +9,7 @@ A página é um único arquivo, [`index.html`](index.html), que roda no navegado
 
 ## Onde está o sorteio
 
-O sorteio acontece em três funções curtas no `index.html`, entre as linhas **293 e 310**:
+O sorteio acontece em três funções curtas no `index.html`, entre as [linhas 293 e 309](index.html#L293-L309):
 
 ```js
 /* ---------- aleatoriedade: inteiro uniforme em [0, n) sem viés ---------- */
