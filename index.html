@@ -662,7 +662,7 @@ $("btnSubir").onclick = () => { if (!rodando) $("subir").classList.add("open"); 
 $("sCancel").onclick = () => $("subir").classList.remove("open");
 $("sOk").onclick = async () => {
   $("subir").classList.remove("open");
-  if (!TOKEN) { try { await navigator.clipboard.writeText(registroOficial()); $("copyMsg").textContent = "Envio automático não configurado. Registro copiado: cole na conversa com o Claude."; } catch { $("copyMsg").textContent = "Envio automático não configurado."; } return; }
+  if (!TOKEN) { $("copyMsg").textContent = TOKEN_CIFRADO ? "A chave do GitHub não foi destravada neste login. Saia e entre de novo com a senha." : "Envio automático não configurado nesta página."; return; }
   $("btnSubir").disabled = true; $("copyMsg").textContent = "Gravando no GitHub…";
   try {
     const { reg, commit } = await subirResultado();
