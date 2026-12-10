@@ -1,0 +1,66 @@
+{
+  "condominio": "Grand Space Alto da Lapa",
+  "descricao": "Sorteio do salão de festas: Natal e Ano Novo",
+  "gerado_em": "2026-12-10T21:32:22.777Z",
+  "inscritos": [
+    {
+      "unidade": "A-153",
+      "datas": [
+        "Natal"
+      ]
+    },
+    {
+      "unidade": "B-64",
+      "datas": [
+        "Natal"
+      ]
+    },
+    {
+      "unidade": "B-111",
+      "datas": [
+        "Ano Novo"
+      ]
+    }
+  ],
+  "sorteios": [
+    {
+      "data": "Natal",
+      "dias": "24 e 25/12",
+      "quando": "2026-12-10T21:31:19.624Z",
+      "ganhador": "A-153",
+      "lista_espera": [
+        "B-64"
+      ],
+      "testes": [
+        {
+          "ganhador": "B-64",
+          "quando": "2026-12-10T21:29:59.668Z"
+        },
+        {
+          "ganhador": "A-153",
+          "quando": "2026-12-10T21:30:09.834Z"
+        },
+        {
+          "ganhador": "A-153",
+          "quando": "2026-12-10T21:30:19.150Z"
+        },
+        {
+          "ganhador": "B-64",
+          "quando": "2026-12-10T21:30:27.022Z"
+        },
+        {
+          "ganhador": "A-153",
+          "quando": "2026-12-10T21:30:34.908Z"
+        }
+      ]
+    },
+    {
+      "data": "Ano Novo",
+      "dias": "31/12 e 01/01",
+      "quando": "2026-12-10T21:31:50.717Z",
+      "ganhador": "B-111",
+      "lista_espera": [],
+      "testes": []
+    }
+  ]
+}
