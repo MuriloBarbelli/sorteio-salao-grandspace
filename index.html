@@ -345,7 +345,7 @@ function renderInscritos() {
   const ids = ordenar(inscricoes.keys());
   $("tb").innerHTML = ids.map(id => { const u = inscricoes.get(id);
     return `<tr><td class="l u">${esc(u.bloco)}</td><td class="l u">${esc(u.apto)}</td>${SORTEIOS.map(s => `<td>${u.datas.has(s.chave) ? '<span class="ok">✓</span>' : '<span class="no">–</span>'}</td>`).join("")}<td class="l" style="font-size:24px;color:var(--muted)">${esc(u.hora)}</td></tr>`; }).join("")
-    || `<tr><td colspan="5">Nenhuma inscrição válida no arquivo.</td></tr>`;
+    || `<tr><td colspan="5" style="font-size:26px;line-height:1.5;padding:28px">Esta é a <b>versão pública para conferência</b> do sistema de sorteio, sem dados de moradores.<br>O sorteio oficial foi gravado em vídeo. Aqui você pode ver a interface e, em <b>Testar sistema</b>, rodar os testes e ler o código-fonte.</td></tr>`;
   const d = [...new Set(duplicadas)];
   $("totais").innerHTML = `<span><b>${ids.length}</b> unidades</span>` + SORTEIOS.map(s => `<span>${s.chave}: <b>${inscritosEm(s).length}</b></span>`).join("")
     + `<span>${d.length ? `Repetidas (valeu o último envio): <b>${d.map(rotulo).map(esc).join(", ")}</b>` : "Nenhuma inscrição repetida"}</span>`;
@@ -585,7 +585,7 @@ function mostrarControles() { $("controls").classList.remove("hide"); clearTimeo
 document.addEventListener("mousemove", mostrarControles);
 mostrarControles();
 ajustarEscala();
-carregar(OFICIAL, "Nenhuma inscrição carregada", false);
+carregar(OFICIAL, "Versão pública · sem inscrições", false);
 }
 </script>
 </body>
