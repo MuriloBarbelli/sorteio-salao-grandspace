@@ -269,9 +269,12 @@ const SORTEIOS = [
   { chave: "Natal", dias: "24 e 25/12" },
   { chave: "Ano Novo", dias: "31/12 e 01/01" },
 ];
-// Versão pública: sem dados de moradores. As inscrições são carregadas pelo botão
-// "Carregar respostas do Forms" (planilha Excel exportada do Microsoft Forms).
-const OFICIAL = [];
+// Inscrições do Forms (10/12/2026). Versão pública: só bloco e apartamento.
+const OFICIAL = [
+  { Bloco: "B", Apartamento: "64", Data: "Natal (24 e 25/12);" },
+  { Bloco: "A", Apartamento: "153", Data: "Natal (24 e 25/12);" },
+  { Bloco: "B", Apartamento: "111", Data: "Ano Novo (31/12 e 01/01);" },
+];
 
 let inscricoes = new Map(), duplicadas = [], resultados = [], rodando = false, atual = 0, modoTeste = false, testes = [[], []];
 const $ = id => document.getElementById(id);
@@ -585,7 +588,7 @@ function mostrarControles() { $("controls").classList.remove("hide"); clearTimeo
 document.addEventListener("mousemove", mostrarControles);
 mostrarControles();
 ajustarEscala();
-carregar(OFICIAL, "Versão pública · sem inscrições", false);
+carregar(OFICIAL, "Respostas do Forms · 3 inscrições", true);
 }
 </script>
 </body>
