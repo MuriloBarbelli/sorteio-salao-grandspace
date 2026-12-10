@@ -5,11 +5,11 @@ Este repositório guarda o código completo da página usada no sorteio das rese
 
 A página é um único arquivo, [`index.html`](index.html), que roda no navegador. Ela não envia nem recebe dados de nenhum servidor.
 
-> Esta versão pública traz as 3 unidades inscritas (só bloco e apartamento, sem nomes nem contatos). **O resultado oficial é o do sorteio gravado em vídeo.** Qualquer sorteio feito nesta página é só uma simulação e não vale.
+> Esta versão pública traz as 3 unidades inscritas (só bloco e apartamento, sem nomes nem contatos). **O resultado oficial é o do sorteio gravado em vídeo.** Esta página pública funciona **só em modo teste**: o botão de sorteio valendo não existe nela, e a tela inteira fica marcada como "versão pública, só testes". O sorteio oficial foi feito numa cópia privada, acessível só à administração, com exatamente o mesmo código de sorteio.
 
 ## Onde está o sorteio
 
-O sorteio acontece em três funções curtas no `index.html`, entre as [linhas 296 e 312](index.html#L296-L312):
+O sorteio acontece em três funções curtas no `index.html`, entre as [linhas 297 e 313](index.html#L297-L313):
 
 ```js
 /* ---------- aleatoriedade: inteiro uniforme em [0, n) sem viés ---------- */

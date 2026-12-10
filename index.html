@@ -148,7 +148,7 @@ button.tbtn{background:#1d1f24;border-color:#1d1f24;color:#f5c518}
 </head>
 <body>
 <div id="viewport"><div id="stage">
-  <div class="tframe"></div><div class="tbanner"><span>MODO TESTE · NÃO VALE</span></div>
+  <div class="tframe"></div><div class="tbanner"><span>VERSÃO PÚBLICA · SÓ TESTES · NÃO VALE</span></div>
   <svg class="lights" viewBox="0 0 1920 120" aria-hidden="true">
     <path d="M0 10 Q480 90 960 20 T1920 10" stroke="#1f6b45" stroke-width="5" fill="none"/>
     <g id="bulbs"></g>
@@ -276,6 +276,7 @@ const OFICIAL = [
   { Bloco: "B", Apartamento: "111", Data: "Ano Novo (31/12 e 01/01);" },
 ];
 
+const PUBLICA = true; // versão pública: só modo teste, sem sorteio valendo
 let inscricoes = new Map(), duplicadas = [], resultados = [], rodando = false, atual = 0, modoTeste = false, testes = [[], []];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -332,7 +333,7 @@ function carregar(linhas, fonte, oficial) {
     if (inscricoes.has(id)) duplicadas.push(id);
     inscricoes.set(id, { bloco, apto, hora: String(l.Hora ?? ""), datas: new Set(SORTEIOS.filter(s => String(l.Data ?? "").includes(s.chave)).map(s => s.chave)) });
   }
-  resultados = []; testes = SORTEIOS.map(() => []); modoTeste = false; atual = Math.min(atual, 2);
+  resultados = []; testes = SORTEIOS.map(() => []); modoTeste = PUBLICA; atual = Math.min(atual, 2);
   $("fonte").textContent = fonte;
   $("fonte").className = oficial ? "pill" : "pill warn";
   renderTudo();
@@ -365,10 +366,11 @@ function renderSorteios() {
       : `<div class="reveal" id="reveal${i}"><div class="idle">Sem inscritos</div></div>`;
     else if (emTeste && ult) reveal = `<div class="reveal tst" id="reveal${i}"><div class="unit"><small>Teste nº ${tt.length} · não vale</small>${esc(rotulo(ult.ganhador))}</div></div>`;
     else if (emTeste) reveal = `<div class="reveal tst" id="reveal${i}"><div class="idle">Modo teste · <b>${n}</b> unidades concorrendo</div></div>`;
-    else reveal = `<div class="reveal" id="reveal${i}"><div class="idle">${i === prox ? `<b>${n}</b> unidade${n === 1 ? "" : "s"} concorrendo` : "Aguardando o sorteio anterior"}</div></div>`;
+    else reveal = `<div class="reveal" id="reveal${i}"><div class="idle">${PUBLICA ? `<b>${n}</b> unidade${n === 1 ? "" : "s"} inscrita${n === 1 ? "" : "s"}` : i === prox ? `<b>${n}</b> unidade${n === 1 ? "" : "s"} concorrendo` : "Aguardando o sorteio anterior"}</div></div>`;
     if (r) botao = `<p class="when">Sorteio oficial realizado em ${esc(fmt(r.quando))}${tt.length ? ` · depois de ${tt.length} teste${tt.length === 1 ? "" : "s"}` : ""}</p>`;
     else if (emTeste) botao = `<div style="margin-top:26px"><button id="btnDraw${i}" type="button" class="tbtn big">${ult ? "Rodar outro teste" : "Rodar teste"}</button></div>
-        <p class="note"><b>Modo teste ligado.</b> Rode quantas vezes quiser: nenhum destes resultados vale. Para o sorteio oficial, desligue o modo teste.</p>`;
+        <p class="note"><b>${PUBLICA ? "Versão pública, só testes." : "Modo teste ligado."}</b> Rode quantas vezes quiser: nenhum destes resultados vale. ${PUBLICA ? "O sorteio oficial foi feito pela administração e gravado em vídeo." : "Para o sorteio oficial, desligue o modo teste."}</p>`;
+    else if (PUBLICA) botao = `<p class="note" style="margin-top:26px"><b>Versão pública.</b> ${n === 1 ? "Com um único inscrito, a reserva foi confirmada sem sorteio." : n ? "" : "Ninguém se inscreveu para esta data."} O sorteio oficial foi feito pela administração e gravado em vídeo. Aqui só é possível rodar testes.</p>`;
     else {
       const txt = n === 1 ? `Confirmar ${s.chave}` : `Sortear ${s.chave} · valendo`;
       botao = `<div style="margin-top:26px"><button id="btnDraw${i}" type="button" class="primary big" ${i === prox && n ? "" : "disabled"}>${txt}</button></div>
@@ -377,7 +379,7 @@ function renderSorteios() {
     const lista = tt.length ? `<div class="kick" style="margin-top:34px">Testes realizados (não valem)</div><ol class="tl">${tt.map(t => `<li>${esc(rotulo(t.ganhador))} <span>${esc(t.quando.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }))}</span></li>`).join("")}</ol>` : "";
     if (r) direita = `<div class="kick">Lista de espera</div>` + (r.suplentes.length ? `<ol class="wait">${r.suplentes.map(id => `<li>${esc(rotulo(id))}</li>`).join("")}</ol>` : `<p class="note">Sem outras unidades inscritas.</p>`) + lista;
     else direita = `<div class="kick">Concorrendo · ${n}</div><div class="chips">${ins.map(id => `<div class="chip" data-u="${esc(id)}">${esc(rotulo(id))}</div>`).join("")}</div>` + lista;
-    const sw = podeTestar ? `<button id="sw${i}" type="button" class="sw ${modoTeste ? "on" : ""}" aria-pressed="${modoTeste}">Modo teste: ${modoTeste ? "LIGADO" : "desligado"}</button>` : "";
+    const sw = podeTestar && !PUBLICA ? `<button id="sw${i}" type="button" class="sw ${modoTeste ? "on" : ""}" aria-pressed="${modoTeste}">Modo teste: ${modoTeste ? "LIGADO" : "desligado"}</button>` : "";
     return `<section class="slide" data-nome="${s.chave}"><div class="draw">
       <div class="draw-l"><div class="klbl"><div class="kick">Sorteio ${i + 1} de ${SORTEIOS.length} · Reserva única ${s.dias}</div>${sw}</div>
         <h2><em>${s.chave}</em></h2>${reveal}${botao}</div>
@@ -390,7 +392,7 @@ function renderSorteios() {
 }
 
 function renderResultado() {
-  $("btnCopy").disabled = resultados.filter(Boolean).length !== SORTEIOS.length;
+  $("btnCopy").disabled = PUBLICA || resultados.filter(Boolean).length !== SORTEIOS.length;
   $("results").innerHTML = SORTEIOS.map((s, i) => {
     const r = resultados[i];
     const w = r ? (r.ganhador ? `<div class="w">${esc(rotulo(r.ganhador))}</div>` : `<div class="w none">Sem inscritos</div>`) : `<div class="w none">A sortear</div>`;
@@ -426,6 +428,7 @@ function montarRoleta(aptos, vencedor, voltas) {
 }
 function sortear(i) {
   const teste = modoTeste;
+  if (PUBLICA && !teste) return;
   if (rodando || resultados[i] || (!teste && i !== proximo())) return;
   const aptos = inscritosEm(SORTEIOS[i]);
   if (!aptos.length || (teste && aptos.length < 2)) return;
@@ -514,7 +517,7 @@ $("btnFull").onclick = async () => { try { document.fullscreenElement ? await do
 $("btnCopy").onclick = async () => { try { await navigator.clipboard.writeText(textoResultado()); $("copyMsg").textContent = "Copiado. É só colar no WhatsApp."; } catch { $("copyMsg").textContent = "Não consegui copiar. Tente de novo."; } };
 $("btnReset").onclick = () => { if (!rodando) $("confirm").classList.add("open"); };
 $("cancelReset").onclick = () => $("confirm").classList.remove("open");
-$("okReset").onclick = () => { resultados = []; testes = SORTEIOS.map(() => []); modoTeste = false; atual = 0; $("copyMsg").textContent = ""; $("confirm").classList.remove("open"); renderTudo(); };
+$("okReset").onclick = () => { resultados = []; testes = SORTEIOS.map(() => []); modoTeste = PUBLICA; atual = 0; $("copyMsg").textContent = ""; $("confirm").classList.remove("open"); renderTudo(); };
 $("btnTest").onclick = () => { if (!rodando) $("teste").classList.add("open"); };
 $("tClose").onclick = () => $("teste").classList.remove("open");
 $("tRun").onclick = testeReal;
