@@ -209,7 +209,7 @@ button.tbtn{background:#1d1f24;border-color:#1d1f24;color:#f5c518}
   <section class="slide" data-nome="Resultado">
     <div class="head-row">
       <div><div class="kick">Resultado final</div><h2>Reservas <em>confirmadas</em></h2></div>
-      <div style="text-align:right"><button id="btnSubir" type="button" class="primary" hidden>Subir resultado oficial</button> <button id="btnRegistro" type="button" hidden>Copiar registro</button><div id="copyMsg" class="msg" role="status"></div></div>
+      <div style="text-align:right"><button id="btnTestar" type="button" hidden>Testar conexão com o GitHub</button> <button id="btnSubir" type="button" class="primary" hidden>Subir resultado oficial</button> <button id="btnRegistro" type="button" hidden>Copiar registro</button><div id="copyMsg" class="msg" role="status"></div></div>
     </div>
     <div class="results" id="results"></div>
     <div class="log" id="logFix"></div>
@@ -442,6 +442,7 @@ function renderSorteios() {
 function renderResultado() {
   const completo = resultados.filter(Boolean).length === SORTEIOS.length;
   $("btnSubir").hidden = PUBLICA || FIXADO || !completo;
+  $("btnTestar").hidden = PUBLICA || FIXADO;
   $("btnSubir").disabled = false;
   $("btnRegistro").hidden = PUBLICA || FIXADO || !completo || !!TOKEN;
   $("btnRegistro").disabled = false;
@@ -648,16 +649,35 @@ async function subirResultado() {
   const h = { Authorization: `Bearer ${TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
   const atual = await fetch(url, { headers: h, cache: "no-store" });
   if (atual.ok) throw new Error("ja");
-  if (atual.status !== 404) throw new Error("acesso");
+  if (atual.status !== 404) throw new Error(`acesso (${atual.status})`);
   const reg = registroOficial();
   const bytes = new TextEncoder().encode(reg);
   let bin = ""; bytes.forEach(x => bin += String.fromCharCode(x));
   const r = await fetch(url, { method: "PUT", headers: { ...h, "Content-Type": "application/json" },
     body: JSON.stringify({ message: `Resultado oficial do sorteio do salão (${fmt(resultados[0].quando)})`, content: btoa(bin), branch: "main" }) });
-  if (!r.ok) throw new Error("envio");
+  if (!r.ok) { let m = ""; try { m = (await r.json()).message || ""; } catch {} throw new Error(`envio (${r.status}${m ? ": " + m : ""})`); }
   const j = await r.json();
   return { reg: JSON.parse(reg), commit: j.commit && j.commit.html_url };
 }
+// Testa se a chave consegue escrever no repositório sem tocar no resultado:
+// cria um ramo temporário e apaga em seguida.
+$("btnTestar").onclick = async () => {
+  if (!TOKEN) { $("copyMsg").textContent = TOKEN_CIFRADO ? "A chave não foi destravada neste login. Saia e entre de novo." : "Envio automático não configurado."; return; }
+  const h = { Authorization: `Bearer ${TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  const api = `https://api.github.com/repos/${REPO}`;
+  $("copyMsg").textContent = "Testando…";
+  try {
+    const m = await fetch(`${api}/git/ref/heads/main`, { headers: h, cache: "no-store" });
+    if (!m.ok) throw new Error(`leitura ${m.status}`);
+    const sha = (await m.json()).object.sha, nome = `teste-conexao-${Date.now()}`;
+    const c = await fetch(`${api}/git/refs`, { method: "POST", headers: { ...h, "Content-Type": "application/json" }, body: JSON.stringify({ ref: `refs/heads/${nome}`, sha }) });
+    if (!c.ok) { let t = ""; try { t = (await c.json()).message || ""; } catch {} throw new Error(`escrita ${c.status}${t ? ": " + t : ""}`); }
+    await fetch(`${api}/git/refs/heads/${nome}`, { method: "DELETE", headers: h });
+    $("copyMsg").textContent = "Conexão OK: a chave consegue gravar no GitHub. Nenhum resultado foi enviado.";
+  } catch (err) {
+    $("copyMsg").textContent = `Falhou. Detalhe: ${err.message === "Failed to fetch" ? "sem conexão com o GitHub (internet ou bloqueio do navegador)" : err.message}`;
+  }
+};
 $("btnSubir").onclick = () => { if (!rodando) $("subir").classList.add("open"); };
 $("sCancel").onclick = () => $("subir").classList.remove("open");
 $("sOk").onclick = async () => {
@@ -670,7 +690,7 @@ $("sOk").onclick = async () => {
     $("copyMsg").innerHTML = `Resultado gravado no GitHub${commit ? ` (<a href="${esc(commit)}" target="_blank" rel="noopener">ver registro</a>)` : ""}. Em 1 a 2 minutos todos passam a ver.`;
   } catch (err) {
     $("btnSubir").disabled = false;
-    $("copyMsg").textContent = err.message === "ja" ? "Já existe um resultado fixado no GitHub. Nada foi alterado." : err.message === "acesso" ? "O GitHub recusou a chave. Ela pode ter expirado." : "Não consegui gravar. Confira a internet e tente de novo.";
+    $("copyMsg").textContent = err.message === "ja" ? "Já existe um resultado fixado no GitHub. Nada foi alterado." : `Não consegui gravar. Nada foi alterado. Detalhe: ${err.message}`;
   }
 };
 
